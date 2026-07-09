@@ -1,0 +1,2178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChemLab - 화학 반응식 & 주기율표</title>
+  <meta name="description" content="인터랙티브 주기율표, 화학 반응식 자동 균형, 몰 계산, 반응 유형 분류를 한번에! 스마트 화학 공부 앱" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+/* =====================================================
+   ChemLab - Complete Styles (Periodic Table + Reaction)
+   ===================================================== */
+
+/* ---------- Reset & Base ---------- */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #080c14;
+  --bg2:       #0d1321;
+  --surface:   #111827;
+  --surface2:  #1a2235;
+  --border:    rgba(255,255,255,0.07);
+  --border2:   rgba(255,255,255,0.12);
+
+  --accent:    #00e5ff;
+  --accent2:   #7c3aed;
+  --accent3:   #10b981;
+  --danger:    #ef4444;
+  --warn:      #f59e0b;
+
+  --text:      #f1f5f9;
+  --text-muted:#8ba3c4;
+  --text-dim:  #4a6080;
+
+  --radius:    14px;
+  --radius-sm: 8px;
+  --shadow:    0 8px 32px rgba(0,0,0,0.5);
+
+  --font: 'Inter', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  line-height: 1.6;
+}
+
+/* ---------- Background Particles ---------- */
+.bg-particles {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.particle {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.15;
+  animation: floatUp linear infinite;
+}
+@keyframes floatUp {
+  0%   { transform: translateY(0) scale(1); opacity: 0.08; }
+  50%  { opacity: 0.18; }
+  100% { transform: translateY(-100vh) scale(0.4); opacity: 0; }
+}
+
+/* ---------- Header ---------- */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(8,12,20,0.88);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border-bottom: 1px solid var(--border);
+}
+.header-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 900;
+  font-size: 1.35rem;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+.logo-icon {
+  font-size: 1.5rem;
+  filter: drop-shadow(0 0 8px #00e5ff88);
+  animation: logoPulse 3s ease-in-out infinite;
+}
+@keyframes logoPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+.accent { color: var(--accent); }
+
+.nav-tabs {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+.nav-tab {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 0.88rem;
+  font-weight: 500;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nav-icon { font-size: 1rem; }
+.nav-tab:hover { color: var(--text); background: var(--surface); }
+.nav-tab.active {
+  color: var(--accent);
+  background: rgba(0,229,255,0.08);
+}
+.nav-tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px; left: 50%; transform: translateX(-50%);
+  width: 60%; height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+/* ---------- Main ---------- */
+.main {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 32px 24px 80px;
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Tab Panels ---------- */
+.tab-panel { display: none; animation: fadeIn 0.35s ease; }
+.tab-panel.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Panel Header ---------- */
+.panel-header { margin-bottom: 28px; }
+.panel-header h1 {
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  background: linear-gradient(135deg, #fff 30%, var(--accent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.panel-header p { color: var(--text-muted); margin-top: 4px; font-size: 0.95rem; }
+
+
+/* ═══════════════════════════════════════════════════════
+   PERIODIC TABLE
+   ═══════════════════════════════════════════════════════ */
+
+/* Controls bar */
+.pt-controls {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.pt-legend {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.legend-chip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.legend-chip:hover {
+  border-color: var(--lc, var(--border2));
+  color: var(--lc, var(--text));
+}
+.legend-chip.active {
+  background: rgba(0,229,255,0.08);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pt-search-wrap { flex-shrink: 0; }
+.pt-search {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.85rem;
+  padding: 8px 14px;
+  width: 220px;
+  outline: none;
+  transition: border 0.2s, box-shadow 0.2s;
+}
+.pt-search:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,229,255,0.1);
+}
+.pt-search::placeholder { color: var(--text-dim); }
+
+/* Periodic Table Grid */
+.pt-scroll-wrap {
+  overflow-x: auto;
+  padding-bottom: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+.pt-scroll-wrap::-webkit-scrollbar { height: 6px; }
+.pt-scroll-wrap::-webkit-scrollbar-track { background: transparent; }
+.pt-scroll-wrap::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+.periodic-table {
+  display: grid;
+  grid-template-columns: 32px repeat(18, minmax(58px, 1fr));
+  grid-template-rows: auto;
+  gap: 3px;
+  min-width: 1120px;
+  padding: 4px;
+}
+
+/* Period / Group labels */
+.pt-period-label, .pt-group-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+.pt-period-label { grid-column: 1; }
+.lantact-label { font-size: 0.65rem; color: var(--text-dim); opacity: 0.7; }
+
+/* Placeholder for Ln/Ac in main grid */
+.pt-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.6rem;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 2px;
+}
+.lanthanide-ph { background: rgba(247,131,172,0.08); color: #f783ac; border: 1px dashed rgba(247,131,172,0.3); }
+.actinide-ph   { background: rgba(194,37,92,0.08);   color: #f06595; border: 1px dashed rgba(194,37,92,0.3); }
+
+/* Element cells */
+.pt-cell {
+  background: var(--cat-bg);
+  border: 1px solid var(--cat-border);
+  border-radius: 6px;
+  padding: 4px 3px 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  min-height: 60px;
+  overflow: hidden;
+}
+.pt-cell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.06) 0%, transparent 70%);
+  pointer-events: none;
+}
+.pt-cell:hover {
+  transform: scale(1.18);
+  z-index: 10;
+  box-shadow: 0 0 20px var(--cat-border), 0 8px 24px rgba(0,0,0,0.5);
+  border-color: var(--cat-text);
+}
+.pt-cell:active { transform: scale(1.06); }
+
+.pt-cell.dimmed {
+  opacity: 0.12;
+  pointer-events: none;
+}
+.pt-cell.highlighted {
+  box-shadow: 0 0 16px var(--cat-border);
+  transform: scale(1.08);
+}
+
+.pt-z    { font-size: 0.55rem; color: var(--text-muted); line-height: 1; }
+.pt-sym  { font-size: 1.15rem; font-weight: 800; color: var(--cat-text); line-height: 1.2; }
+.pt-name { font-size: 0.5rem;  color: var(--text-muted); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pt-mass { font-size: 0.48rem; color: var(--text-dim);   font-family: var(--mono); line-height: 1.1; }
+
+
+/* ═════ Element Detail Modal ═════ */
+.element-detail-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 0.2s;
+}
+.element-detail-overlay.hidden { display: none; }
+
+.element-detail-card {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 20px;
+  padding: 32px;
+  max-width: 640px;
+  width: 90%;
+  max-height: 90vh;
+  overflow-y: auto;
+  position: relative;
+  box-shadow: 0 20px 80px rgba(0,0,0,0.6);
+  animation: modalIn 0.3s ease;
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.92) translateY(20px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.detail-close {
+  position: absolute;
+  top: 16px; right: 16px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.detail-close:hover { background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.3); }
+
+.detail-top {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.detail-symbol-box {
+  width: 140px;
+  min-height: 140px;
+  border-radius: var(--radius);
+  border: 2px solid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 12px;
+  position: relative;
+}
+.detail-number { font-size: 0.75rem; color: var(--text-muted); position: absolute; top: 8px; left: 10px; font-weight: 600; }
+.detail-symbol { font-size: 3rem; font-weight: 900; line-height: 1.1; }
+.detail-name   { font-size: 0.85rem; color: var(--text-muted); margin-top: 2px; text-align: center; line-height: 1.3; }
+.detail-mass   { font-size: 0.75rem; color: var(--text-dim); font-family: var(--mono); margin-top: 4px; }
+
+.detail-info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  flex: 1;
+}
+.detail-info-item {
+  background: var(--surface2);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+}
+.detail-info-label { font-size: 0.65rem; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+.detail-info-value { font-size: 0.9rem; font-weight: 600; color: var(--text); margin-top: 2px; word-break: break-all; }
+
+/* Electron shell */
+.detail-electron {
+  margin-bottom: 20px;
+}
+.electron-shell-wrap {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: var(--surface2);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.electron-svg {
+  width: 130px;
+  height: 130px;
+  flex-shrink: 0;
+}
+.electron-shell-text {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* Detail action buttons */
+.detail-actions {
+  display: flex;
+  gap: 10px;
+}
+.detail-action-btn {
+  flex: 1;
+  text-align: center;
+  font-size: 0.88rem;
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   BALANCER TAB
+   ═══════════════════════════════════════════════════════ */
+
+.input-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px;
+  box-shadow: var(--shadow);
+  margin-bottom: 24px;
+}
+
+.equation-input-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.side-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.reactants-label { background: rgba(239,68,68,0.15); color: #f87171; }
+.products-label  { background: rgba(16,185,129,0.15); color: #34d399; }
+
+.compounds-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.compound-input-wrap { position: relative; display: flex; align-items: center; gap: 6px; }
+.compound-input {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 1rem;
+  padding: 10px 14px;
+  width: 120px;
+  transition: border 0.2s, box-shadow 0.2s;
+  outline: none;
+}
+.compound-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,229,255,0.12);
+}
+.compound-input::placeholder { color: var(--text-dim); }
+
+.separator-plus {
+  color: var(--text-dim);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.add-btn {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--accent);
+  font-size: 1.2rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center;
+}
+.add-btn:hover { background: rgba(0,229,255,0.1); transform: scale(1.1); }
+
+.arrow-badge {
+  font-size: 1.5rem;
+  color: var(--accent);
+  text-shadow: 0 0 12px var(--accent);
+  padding: 0 8px;
+}
+
+.input-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-bottom: 20px;
+}
+
+/* Buttons */
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), #0080ff);
+  border: none;
+  border-radius: var(--radius-sm);
+  color: #000;
+  font-family: var(--font);
+  font-size: 0.95rem;
+  font-weight: 700;
+  padding: 11px 28px;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 4px 20px rgba(0,229,255,0.3);
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(0,229,255,0.45); }
+.btn-primary:active { transform: translateY(0); }
+.btn-primary.full-width { width: 100%; margin-top: 16px; }
+
+.btn-secondary {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 0.9rem;
+  font-weight: 500;
+  padding: 10px 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+.btn-secondary.full-width { width: 100%; text-align: center; }
+
+/* Quick Examples */
+.quick-examples {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.quick-label { color: var(--text-dim); font-size: 0.8rem; white-space: nowrap; }
+.quick-chip {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  padding: 5px 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.quick-chip:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,229,255,0.05); }
+
+/* ---------- Result Card ---------- */
+.result-card {
+  background: linear-gradient(135deg, var(--surface), #0f1e2e);
+  border: 1px solid rgba(0,229,255,0.2);
+  border-radius: var(--radius);
+  padding: 28px;
+  box-shadow: 0 0 40px rgba(0,229,255,0.06);
+  animation: slideIn 0.4s ease;
+}
+@keyframes slideIn { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:none; } }
+
+.result-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--accent3);
+  margin-bottom: 20px;
+}
+.result-icon { font-size: 1.3rem; }
+
+.balanced-equation {
+  font-family: var(--mono);
+  font-size: 1.7rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 20px;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  margin-bottom: 20px;
+  letter-spacing: 0.05em;
+  color: #fff;
+  border: 1px solid var(--border2);
+}
+.coeff { color: var(--accent); }
+.arrow { color: var(--accent); margin: 0 12px; }
+.plus  { color: var(--text-dim); margin: 0 8px; }
+
+.reaction-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.meta-badge {
+  background: rgba(124,58,237,0.15);
+  border: 1px solid rgba(124,58,237,0.3);
+  border-radius: 20px;
+  color: #a78bfa;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 14px;
+}
+.meta-badge.green { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.3); color: #34d399; }
+.meta-badge.blue  { background: rgba(0,229,255,0.08); border-color: rgba(0,229,255,0.2);  color: var(--accent); }
+
+/* Coefficients Table */
+.coeff-table-wrap { overflow-x: auto; }
+.coeff-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.coeff-table th {
+  text-align: left; color: var(--text-dim); font-weight: 600;
+  font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.8px;
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+}
+.coeff-table td {
+  padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-family: var(--mono);
+}
+.coeff-table tr:last-child td { border-bottom: none; }
+.coeff-table tr:hover td { background: rgba(255,255,255,0.02); }
+.role-reactant { color: #f87171; font-weight: 600; font-size: 0.8rem; }
+.role-product  { color: #34d399; font-weight: 600; font-size: 0.8rem; }
+.coeff-num { color: var(--accent); font-weight: 700; font-size: 1.1rem; }
+
+/* Used elements badges */
+.used-elements-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.used-el-label { font-size: 0.75rem; color: var(--text-dim); font-weight: 600; white-space: nowrap; }
+.element-used-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 16px;
+  border: 1px solid;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.element-used-badge:hover {
+  transform: scale(1.08);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+}
+.element-used-badge small {
+  font-weight: 400;
+  font-size: 0.7rem;
+  font-family: var(--font);
+  opacity: 0.8;
+}
+
+/* Error Card */
+.error-card {
+  background: rgba(239,68,68,0.08);
+  border: 1px solid rgba(239,68,68,0.25);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fca5a5;
+  font-weight: 500;
+}
+.error-icon { font-size: 1.3rem; }
+
+/* Hidden */
+.hidden { display: none !important; }
+
+
+/* ═══════════════════════════════════════════════════════
+   MOLAR TAB
+   ═══════════════════════════════════════════════════════ */
+
+.molar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+.molar-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s;
+}
+.molar-card:hover { border-color: var(--border2); }
+.molar-card-title {
+  font-weight: 700;
+  font-size: 1rem;
+  margin-bottom: 18px;
+  color: var(--accent);
+}
+
+.molar-formula-input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  padding: 12px 14px;
+  outline: none;
+  transition: border 0.2s, box-shadow 0.2s;
+  margin-bottom: 16px;
+}
+.molar-formula-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,229,255,0.1); }
+
+.mw-display {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 14px;
+  background: var(--surface2);
+  border-radius: var(--radius-sm);
+  margin-bottom: 12px;
+}
+.mw-label { color: var(--text-dim); font-size: 0.85rem; flex: 1; }
+.mw-value { font-family: var(--mono); font-size: 1.6rem; font-weight: 700; color: var(--accent); }
+.mw-unit  { color: var(--text-muted); font-size: 0.85rem; }
+
+/* Composition Breakdown */
+.mw-composition {
+  background: var(--surface2);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.comp-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 10px;
+}
+.comp-bars { display: flex; flex-direction: column; gap: 8px; }
+.comp-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.comp-sym {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 0.9rem;
+  width: 28px;
+  text-align: center;
+}
+.comp-bar-track {
+  flex: 1;
+  height: 8px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.comp-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+.comp-pct {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  width: 42px;
+  text-align: right;
+}
+
+.convert-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.convert-field { flex: 1; }
+.convert-field label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
+.convert-field input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 1rem;
+  padding: 10px 12px;
+  outline: none;
+  transition: border 0.2s;
+}
+.convert-field input:focus { border-color: var(--accent); }
+.convert-arrow { color: var(--accent); font-size: 1.2rem; padding-bottom: 8px; }
+
+.avogadro-result, .volume-result {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 14px;
+  background: var(--surface2);
+  border-radius: var(--radius-sm);
+  margin: 16px 0;
+}
+.av-label, .vol-label { color: var(--text-dim); font-size: 0.85rem; flex: 1; }
+.av-value, .vol-value { font-family: var(--mono); font-size: 1.2rem; font-weight: 700; color: var(--accent3); word-break: break-all; }
+.vol-unit { color: var(--text-muted); font-size: 0.85rem; }
+
+.avogadro-note { color: var(--text-dim); font-size: 0.75rem; margin-top: 10px; text-align: center; }
+
+
+/* ═══════════════════════════════════════════════════════
+   EXAMPLES TAB
+   ═══════════════════════════════════════════════════════ */
+
+.category-filter {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+.filter-chip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 7px 18px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.filter-chip:hover { border-color: var(--border2); color: var(--text); }
+.filter-chip.active { background: rgba(0,229,255,0.1); border-color: var(--accent); color: var(--accent); }
+
+.examples-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.example-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  cursor: pointer;
+  transition: all 0.25s;
+  position: relative;
+  overflow: hidden;
+}
+.example-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 2px;
+  background: var(--accent-line, var(--accent));
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.example-card:hover { border-color: var(--border2); transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
+.example-card:hover::before { opacity: 1; }
+
+.ex-cat {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.ex-equation {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+.ex-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.ex-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.ex-load-btn {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.example-card:hover .ex-load-btn { opacity: 1; }
+
+/* Category colors for examples */
+.cat-ex-combustion    { background: rgba(239,68,68,0.12); color: #f87171; }
+.cat-ex-synthesis     { background: rgba(16,185,129,0.12); color: #34d399; }
+.cat-ex-decomposition { background: rgba(245,158,11,0.12); color: #fbbf24; }
+.cat-ex-acidbase      { background: rgba(0,229,255,0.10); color: var(--accent); }
+.cat-ex-redox         { background: rgba(124,58,237,0.12); color: #a78bfa; }
+.cat-ex-precipitation { background: rgba(59,130,246,0.12); color: #93c5fd; }
+
+
+/* ═══════════════════════════════════════════════════════
+   RESPONSIVE
+   ═══════════════════════════════════════════════════════ */
+
+@media (max-width: 900px) {
+  .header-inner { gap: 12px; }
+  .nav-icon { display: none; }
+  .nav-tab { padding: 8px 12px; font-size: 0.78rem; }
+  .detail-top { flex-direction: column; align-items: center; }
+  .detail-symbol-box { width: 120px; min-height: 120px; }
+  .detail-info-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 700px) {
+  .panel-header h1 { font-size: 1.4rem; }
+  .equation-input-row { flex-direction: column; align-items: flex-start; }
+  .balanced-equation { font-size: 1.1rem; }
+  .molar-grid { grid-template-columns: 1fr; }
+  .electron-shell-wrap { flex-direction: column; align-items: center; }
+  .detail-info-grid { grid-template-columns: 1fr; }
+  .detail-actions { flex-direction: column; }
+  .nav-tabs { gap: 2px; }
+  .nav-tab { padding: 6px 8px; font-size: 0.72rem; }
+}
+
+</style>
+</head>
+<body>
+  <div class="bg-particles" id="bgParticles"></div>
+
+  <!-- Header -->
+  <header class="header" id="appHeader">
+    <div class="header-inner">
+      <div class="logo" id="logo">
+        <span class="logo-icon">⚗️</span>
+        <span class="logo-text">Chem<span class="accent">Lab</span></span>
+      </div>
+      <nav class="nav-tabs" id="navTabs">
+        <button class="nav-tab active" data-tab="periodic" id="tab-periodic">
+          <span class="nav-icon">🧬</span> 주기율표
+        </button>
+        <button class="nav-tab" data-tab="balancer" id="tab-balancer">
+          <span class="nav-icon">⚖️</span> 반응식 균형
+        </button>
+        <button class="nav-tab" data-tab="molar" id="tab-molar">
+          <span class="nav-icon">🧮</span> 몰 계산기
+        </button>
+        <button class="nav-tab" data-tab="examples" id="tab-examples">
+          <span class="nav-icon">📚</span> 반응식 모음
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main" id="mainContent">
+
+    <!-- ═══════ TAB: Periodic Table ═══════ -->
+    <section class="tab-panel active" id="panel-periodic">
+      <div class="panel-header">
+        <h1>인터랙티브 주기율표</h1>
+        <p>원소를 클릭하면 상세 정보를 볼 수 있어요 · 카테고리별 필터링 가능</p>
+      </div>
+
+      <!-- Color legend & filter -->
+      <div class="pt-controls" id="ptControls">
+        <div class="pt-legend">
+          <button class="legend-chip active" data-filter="all">전체</button>
+          <button class="legend-chip" data-filter="alkali-metal" style="--lc:#ff6b6b">알칼리금속</button>
+          <button class="legend-chip" data-filter="alkaline-earth" style="--lc:#ffa94d">알칼리토금속</button>
+          <button class="legend-chip" data-filter="transition-metal" style="--lc:#69db7c">전이금속</button>
+          <button class="legend-chip" data-filter="post-transition" style="--lc:#38d9a9">전이후금속</button>
+          <button class="legend-chip" data-filter="metalloid" style="--lc:#4ecdc4">준금속</button>
+          <button class="legend-chip" data-filter="nonmetal" style="--lc:#74c0fc">비금속</button>
+          <button class="legend-chip" data-filter="halogen" style="--lc:#b197fc">할로겐</button>
+          <button class="legend-chip" data-filter="noble-gas" style="--lc:#e599f7">비활성기체</button>
+          <button class="legend-chip" data-filter="lanthanide" style="--lc:#f783ac">란타넘족</button>
+          <button class="legend-chip" data-filter="actinide" style="--lc:#c2255c">악티늄족</button>
+        </div>
+        <div class="pt-search-wrap">
+          <input type="text" class="pt-search" id="ptSearch" placeholder="원소 검색 (이름, 기호, 번호)" />
+        </div>
+      </div>
+
+      <!-- Periodic Table Grid -->
+      <div class="pt-scroll-wrap">
+        <div class="periodic-table" id="periodicTable"></div>
+      </div>
+
+      <!-- Element Detail Modal -->
+      <div class="element-detail-overlay hidden" id="elementDetailOverlay">
+        <div class="element-detail-card" id="elementDetailCard">
+          <button class="detail-close" id="detailClose">✕</button>
+          <div class="detail-top">
+            <div class="detail-symbol-box" id="detailSymbolBox">
+              <span class="detail-number" id="detailNumber"></span>
+              <span class="detail-symbol" id="detailSymbol"></span>
+              <span class="detail-name" id="detailName"></span>
+              <span class="detail-mass" id="detailMass"></span>
+            </div>
+            <div class="detail-info-grid" id="detailInfoGrid"></div>
+          </div>
+          <div class="detail-electron" id="detailElectron"></div>
+          <div class="detail-actions">
+            <button class="btn-primary detail-action-btn" id="useInBalancer">⚖️ 반응식에서 사용</button>
+            <button class="btn-secondary detail-action-btn" id="useInMolar">🧮 분자량 계산</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════ TAB: Balancer ═══════ -->
+    <section class="tab-panel" id="panel-balancer">
+      <div class="panel-header">
+        <h1>화학 반응식 균형 맞추기</h1>
+        <p>반응식을 입력하면 계수를 자동으로 계산해드려요</p>
+      </div>
+
+      <div class="input-card">
+        <div class="equation-input-row">
+          <div class="side-label reactants-label">반응물</div>
+          <div class="compounds-group" id="reactantsGroup">
+            <div class="compound-input-wrap">
+              <input type="text" class="compound-input reactant-input" placeholder="예: H2" id="r0" />
+            </div>
+          </div>
+          <button class="add-btn" id="addReactant" title="반응물 추가">+</button>
+          <div class="arrow-badge">→</div>
+          <div class="side-label products-label">생성물</div>
+          <div class="compounds-group" id="productsGroup">
+            <div class="compound-input-wrap">
+              <input type="text" class="compound-input product-input" placeholder="예: H2O" id="p0" />
+            </div>
+          </div>
+          <button class="add-btn" id="addProduct" title="생성물 추가">+</button>
+        </div>
+
+        <div class="input-actions">
+          <button class="btn-secondary" id="clearBtn">초기화</button>
+          <button class="btn-primary" id="balanceBtn">
+            <span>⚖️ 균형 맞추기</span>
+          </button>
+        </div>
+
+        <div class="quick-examples">
+          <span class="quick-label">빠른 예시:</span>
+          <button class="quick-chip" data-eq="H2,O2|H2O">H₂ + O₂</button>
+          <button class="quick-chip" data-eq="Fe,O2|Fe2O3">Fe + O₂</button>
+          <button class="quick-chip" data-eq="CH4,O2|CO2,H2O">CH₄ 연소</button>
+          <button class="quick-chip" data-eq="N2,H2|NH3">암모니아 합성</button>
+          <button class="quick-chip" data-eq="Al,O2|Al2O3">Al 산화</button>
+          <button class="quick-chip" data-eq="C3H8,O2|CO2,H2O">C₃H₈ 연소</button>
+        </div>
+      </div>
+
+      <div class="result-card hidden" id="resultCard">
+        <div class="result-header">
+          <span class="result-icon">✅</span>
+          <span>균형 맞춰진 반응식</span>
+        </div>
+        <div class="balanced-equation" id="balancedEquation"></div>
+        <div class="reaction-meta" id="reactionMeta"></div>
+        <div class="coeff-table-wrap">
+          <table class="coeff-table" id="coeffTable">
+            <thead><tr><th>화합물</th><th>역할</th><th>계수</th><th>분자량(g/mol)</th></tr></thead>
+            <tbody id="coeffTableBody"></tbody>
+          </table>
+        </div>
+        <div class="result-elements-used" id="resultElementsUsed"></div>
+      </div>
+
+      <div class="error-card hidden" id="errorCard">
+        <span class="error-icon">⚠️</span>
+        <span id="errorMsg">오류가 발생했어요.</span>
+      </div>
+    </section>
+
+    <!-- ═══════ TAB: Molar ═══════ -->
+    <section class="tab-panel" id="panel-molar">
+      <div class="panel-header">
+        <h1>몰(mol) 계산기</h1>
+        <p>질량, 몰수, 분자 수, 부피를 자유롭게 변환하세요</p>
+      </div>
+
+      <div class="molar-grid">
+        <div class="molar-card">
+          <div class="molar-card-title">🧪 화학식 입력</div>
+          <input type="text" class="molar-formula-input" id="molarFormula" placeholder="예: H2O, NaCl, Fe2O3" />
+          <div class="mw-display" id="mwDisplay">
+            <span class="mw-label">분자량</span>
+            <span class="mw-value" id="mwValue">-</span>
+            <span class="mw-unit">g/mol</span>
+          </div>
+          <div class="mw-composition hidden" id="mwComposition"></div>
+          <button class="btn-primary full-width" id="calcMWBtn">분자량 계산</button>
+        </div>
+
+        <div class="molar-card">
+          <div class="molar-card-title">⚖️ 질량 ↔ 몰 변환</div>
+          <div class="convert-row">
+            <div class="convert-field">
+              <label>질량 (g)</label>
+              <input type="number" id="massInput" placeholder="0.0" step="any" />
+            </div>
+            <div class="convert-arrow">⇄</div>
+            <div class="convert-field">
+              <label>몰수 (mol)</label>
+              <input type="number" id="molInput" placeholder="0.0" step="any" />
+            </div>
+          </div>
+          <button class="btn-secondary full-width" id="massToMol">질량 → 몰</button>
+          <button class="btn-secondary full-width" id="molToMass" style="margin-top:8px">몰 → 질량</button>
+        </div>
+
+        <div class="molar-card">
+          <div class="molar-card-title">🔢 분자 수 변환</div>
+          <div class="convert-field">
+            <label>몰수 (mol)</label>
+            <input type="number" id="molForMolecule" placeholder="0.0" step="any" />
+          </div>
+          <div class="avogadro-result" id="avogadroResult">
+            <span class="av-label">분자 수</span>
+            <span class="av-value" id="avValue">-</span>
+          </div>
+          <button class="btn-secondary full-width" id="calcMolecules">계산하기</button>
+          <div class="avogadro-note">아보가드로 수: 6.022 × 10²³</div>
+        </div>
+
+        <div class="molar-card">
+          <div class="molar-card-title">💨 기체 부피 계산 (STP)</div>
+          <div class="convert-field">
+            <label>몰수 (mol)</label>
+            <input type="number" id="molForVolume" placeholder="0.0" step="any" />
+          </div>
+          <div class="volume-result" id="volumeResult">
+            <span class="vol-label">부피</span>
+            <span class="vol-value" id="volValue">-</span>
+            <span class="vol-unit">L</span>
+          </div>
+          <button class="btn-secondary full-width" id="calcVolume">계산하기</button>
+          <div class="avogadro-note">STP 기준: 1 mol = 22.4 L</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════ TAB: Examples ═══════ -->
+    <section class="tab-panel" id="panel-examples">
+      <div class="panel-header">
+        <h1>자주 나오는 반응식 모음</h1>
+        <p>고등학교 & 수능 화학 핵심 반응식을 카테고리별로 정리했어요</p>
+      </div>
+
+      <div class="category-filter">
+        <button class="filter-chip active" data-cat="all">전체</button>
+        <button class="filter-chip" data-cat="combustion">연소 반응</button>
+        <button class="filter-chip" data-cat="synthesis">합성 반응</button>
+        <button class="filter-chip" data-cat="decomposition">분해 반응</button>
+        <button class="filter-chip" data-cat="acidbase">산염기 반응</button>
+        <button class="filter-chip" data-cat="redox">산화환원</button>
+        <button class="filter-chip" data-cat="precipitation">침전 반응</button>
+      </div>
+
+      <div class="examples-grid" id="examplesGrid"></div>
+    </section>
+
+  </main>
+
+  <script>
+/* =====================================================
+   ChemLab - Complete Element Data (118 Elements)
+   ===================================================== */
+
+const ELEMENTS = [
+  // Period 1
+  { z:1,  sym:'H',  name:'수소',     nameEn:'Hydrogen',    mass:1.008,   cat:'nonmetal',          period:1, group:1,  econfig:'1s¹',            eneg:2.20, density:0.00009, mp:-259.14, bp:-252.87, discovered:1766, block:'s' },
+  { z:2,  sym:'He', name:'헬륨',     nameEn:'Helium',      mass:4.003,   cat:'noble-gas',         period:1, group:18, econfig:'1s²',            eneg:null, density:0.00018, mp:-272.2,  bp:-268.93, discovered:1868, block:'s' },
+
+  // Period 2
+  { z:3,  sym:'Li', name:'리튬',     nameEn:'Lithium',     mass:6.941,   cat:'alkali-metal',      period:2, group:1,  econfig:'[He] 2s¹',       eneg:0.98, density:0.534,   mp:180.54,  bp:1347,    discovered:1817, block:'s' },
+  { z:4,  sym:'Be', name:'베릴륨',   nameEn:'Beryllium',   mass:9.012,   cat:'alkaline-earth',    period:2, group:2,  econfig:'[He] 2s²',       eneg:1.57, density:1.85,    mp:1287,    bp:2471,    discovered:1798, block:'s' },
+  { z:5,  sym:'B',  name:'붕소',     nameEn:'Boron',       mass:10.811,  cat:'metalloid',         period:2, group:13, econfig:'[He] 2s² 2p¹',   eneg:2.04, density:2.34,    mp:2076,    bp:3927,    discovered:1808, block:'p' },
+  { z:6,  sym:'C',  name:'탄소',     nameEn:'Carbon',      mass:12.011,  cat:'nonmetal',          period:2, group:14, econfig:'[He] 2s² 2p²',   eneg:2.55, density:2.267,   mp:3550,    bp:4027,    discovered:-3750,block:'p' },
+  { z:7,  sym:'N',  name:'질소',     nameEn:'Nitrogen',    mass:14.007,  cat:'nonmetal',          period:2, group:15, econfig:'[He] 2s² 2p³',   eneg:3.04, density:0.00125, mp:-210.00, bp:-195.79, discovered:1772, block:'p' },
+  { z:8,  sym:'O',  name:'산소',     nameEn:'Oxygen',      mass:15.999,  cat:'nonmetal',          period:2, group:16, econfig:'[He] 2s² 2p⁴',   eneg:3.44, density:0.00143, mp:-218.79, bp:-182.95, discovered:1774, block:'p' },
+  { z:9,  sym:'F',  name:'플루오린', nameEn:'Fluorine',    mass:18.998,  cat:'halogen',           period:2, group:17, econfig:'[He] 2s² 2p⁵',   eneg:3.98, density:0.0017,  mp:-219.62, bp:-188.12, discovered:1886, block:'p' },
+  { z:10, sym:'Ne', name:'네온',     nameEn:'Neon',        mass:20.180,  cat:'noble-gas',         period:2, group:18, econfig:'[He] 2s² 2p⁶',   eneg:null, density:0.0009,  mp:-248.59, bp:-246.08, discovered:1898, block:'p' },
+
+  // Period 3
+  { z:11, sym:'Na', name:'나트륨',   nameEn:'Sodium',      mass:22.990,  cat:'alkali-metal',      period:3, group:1,  econfig:'[Ne] 3s¹',       eneg:0.93, density:0.971,   mp:97.72,   bp:883,     discovered:1807, block:'s' },
+  { z:12, sym:'Mg', name:'마그네슘', nameEn:'Magnesium',   mass:24.305,  cat:'alkaline-earth',    period:3, group:2,  econfig:'[Ne] 3s²',       eneg:1.31, density:1.738,   mp:650,     bp:1091,    discovered:1808, block:'s' },
+  { z:13, sym:'Al', name:'알루미늄', nameEn:'Aluminium',   mass:26.982,  cat:'post-transition',   period:3, group:13, econfig:'[Ne] 3s² 3p¹',   eneg:1.61, density:2.698,   mp:660.32,  bp:2519,    discovered:1825, block:'p' },
+  { z:14, sym:'Si', name:'규소',     nameEn:'Silicon',     mass:28.086,  cat:'metalloid',         period:3, group:14, econfig:'[Ne] 3s² 3p²',   eneg:1.90, density:2.3296,  mp:1414,    bp:3265,    discovered:1824, block:'p' },
+  { z:15, sym:'P',  name:'인',       nameEn:'Phosphorus',  mass:30.974,  cat:'nonmetal',          period:3, group:15, econfig:'[Ne] 3s² 3p³',   eneg:2.19, density:1.82,    mp:44.15,   bp:280.5,   discovered:1669, block:'p' },
+  { z:16, sym:'S',  name:'황',       nameEn:'Sulfur',      mass:32.065,  cat:'nonmetal',          period:3, group:16, econfig:'[Ne] 3s² 3p⁴',   eneg:2.58, density:2.067,   mp:115.21,  bp:444.6,   discovered:-500, block:'p' },
+  { z:17, sym:'Cl', name:'염소',     nameEn:'Chlorine',    mass:35.453,  cat:'halogen',           period:3, group:17, econfig:'[Ne] 3s² 3p⁵',   eneg:3.16, density:0.00321, mp:-101.5,  bp:-34.04,  discovered:1774, block:'p' },
+  { z:18, sym:'Ar', name:'아르곤',   nameEn:'Argon',       mass:39.948,  cat:'noble-gas',         period:3, group:18, econfig:'[Ne] 3s² 3p⁶',   eneg:null, density:0.00178, mp:-189.35, bp:-185.85, discovered:1894, block:'p' },
+
+  // Period 4
+  { z:19, sym:'K',  name:'칼륨',     nameEn:'Potassium',   mass:39.098,  cat:'alkali-metal',      period:4, group:1,  econfig:'[Ar] 4s¹',       eneg:0.82, density:0.862,   mp:63.38,   bp:759,     discovered:1807, block:'s' },
+  { z:20, sym:'Ca', name:'칼슘',     nameEn:'Calcium',     mass:40.078,  cat:'alkaline-earth',    period:4, group:2,  econfig:'[Ar] 4s²',       eneg:1.00, density:1.55,    mp:842,     bp:1484,    discovered:1808, block:'s' },
+  { z:21, sym:'Sc', name:'스칸듐',   nameEn:'Scandium',    mass:44.956,  cat:'transition-metal',  period:4, group:3,  econfig:'[Ar] 3d¹ 4s²',   eneg:1.36, density:2.989,   mp:1541,    bp:2836,    discovered:1879, block:'d' },
+  { z:22, sym:'Ti', name:'타이타늄', nameEn:'Titanium',    mass:47.867,  cat:'transition-metal',  period:4, group:4,  econfig:'[Ar] 3d² 4s²',   eneg:1.54, density:4.54,    mp:1668,    bp:3287,    discovered:1791, block:'d' },
+  { z:23, sym:'V',  name:'바나듐',   nameEn:'Vanadium',    mass:50.942,  cat:'transition-metal',  period:4, group:5,  econfig:'[Ar] 3d³ 4s²',   eneg:1.63, density:6.11,    mp:1910,    bp:3407,    discovered:1801, block:'d' },
+  { z:24, sym:'Cr', name:'크로뮴',   nameEn:'Chromium',    mass:51.996,  cat:'transition-metal',  period:4, group:6,  econfig:'[Ar] 3d⁵ 4s¹',   eneg:1.66, density:7.15,    mp:1907,    bp:2671,    discovered:1797, block:'d' },
+  { z:25, sym:'Mn', name:'망가니즈', nameEn:'Manganese',   mass:54.938,  cat:'transition-metal',  period:4, group:7,  econfig:'[Ar] 3d⁵ 4s²',   eneg:1.55, density:7.44,    mp:1246,    bp:2061,    discovered:1774, block:'d' },
+  { z:26, sym:'Fe', name:'철',       nameEn:'Iron',        mass:55.845,  cat:'transition-metal',  period:4, group:8,  econfig:'[Ar] 3d⁶ 4s²',   eneg:1.83, density:7.874,   mp:1538,    bp:2862,    discovered:-5000,block:'d' },
+  { z:27, sym:'Co', name:'코발트',   nameEn:'Cobalt',      mass:58.933,  cat:'transition-metal',  period:4, group:9,  econfig:'[Ar] 3d⁷ 4s²',   eneg:1.88, density:8.86,    mp:1495,    bp:2927,    discovered:1735, block:'d' },
+  { z:28, sym:'Ni', name:'니켈',     nameEn:'Nickel',      mass:58.693,  cat:'transition-metal',  period:4, group:10, econfig:'[Ar] 3d⁸ 4s²',   eneg:1.91, density:8.912,   mp:1455,    bp:2913,    discovered:1751, block:'d' },
+  { z:29, sym:'Cu', name:'구리',     nameEn:'Copper',      mass:63.546,  cat:'transition-metal',  period:4, group:11, econfig:'[Ar] 3d¹⁰ 4s¹',  eneg:1.90, density:8.96,    mp:1084.62, bp:2562,    discovered:-9000,block:'d' },
+  { z:30, sym:'Zn', name:'아연',     nameEn:'Zinc',        mass:65.38,   cat:'transition-metal',  period:4, group:12, econfig:'[Ar] 3d¹⁰ 4s²',  eneg:1.65, density:7.134,   mp:419.53,  bp:907,     discovered:1746, block:'d' },
+  { z:31, sym:'Ga', name:'갈륨',     nameEn:'Gallium',     mass:69.723,  cat:'post-transition',   period:4, group:13, econfig:'[Ar] 3d¹⁰ 4s² 4p¹', eneg:1.81, density:5.907, mp:29.76,   bp:2204,    discovered:1875, block:'p' },
+  { z:32, sym:'Ge', name:'저마늄',   nameEn:'Germanium',   mass:72.64,   cat:'metalloid',         period:4, group:14, econfig:'[Ar] 3d¹⁰ 4s² 4p²', eneg:2.01, density:5.323, mp:938.25,  bp:2833,    discovered:1886, block:'p' },
+  { z:33, sym:'As', name:'비소',     nameEn:'Arsenic',     mass:74.922,  cat:'metalloid',         period:4, group:15, econfig:'[Ar] 3d¹⁰ 4s² 4p³', eneg:2.18, density:5.776, mp:817,     bp:614,     discovered:1250, block:'p' },
+  { z:34, sym:'Se', name:'셀레늄',   nameEn:'Selenium',    mass:78.96,   cat:'nonmetal',          period:4, group:16, econfig:'[Ar] 3d¹⁰ 4s² 4p⁴', eneg:2.55, density:4.809, mp:221,     bp:685,     discovered:1817, block:'p' },
+  { z:35, sym:'Br', name:'브로민',   nameEn:'Bromine',     mass:79.904,  cat:'halogen',           period:4, group:17, econfig:'[Ar] 3d¹⁰ 4s² 4p⁵', eneg:2.96, density:3.122, mp:-7.2,    bp:59,      discovered:1826, block:'p' },
+  { z:36, sym:'Kr', name:'크립톤',   nameEn:'Krypton',     mass:83.798,  cat:'noble-gas',         period:4, group:18, econfig:'[Ar] 3d¹⁰ 4s² 4p⁶', eneg:3.00, density:0.00375,mp:-157.36, bp:-153.22, discovered:1898, block:'p' },
+
+  // Period 5
+  { z:37, sym:'Rb', name:'루비듐',   nameEn:'Rubidium',    mass:85.468,  cat:'alkali-metal',      period:5, group:1,  econfig:'[Kr] 5s¹',       eneg:0.82, density:1.532,   mp:39.31,   bp:688,     discovered:1861, block:'s' },
+  { z:38, sym:'Sr', name:'스트론튬', nameEn:'Strontium',   mass:87.62,   cat:'alkaline-earth',    period:5, group:2,  econfig:'[Kr] 5s²',       eneg:0.95, density:2.64,    mp:769,     bp:1384,    discovered:1790, block:'s' },
+  { z:39, sym:'Y',  name:'이트륨',   nameEn:'Yttrium',     mass:88.906,  cat:'transition-metal',  period:5, group:3,  econfig:'[Kr] 4d¹ 5s²',   eneg:1.22, density:4.469,   mp:1526,    bp:3345,    discovered:1794, block:'d' },
+  { z:40, sym:'Zr', name:'지르코늄', nameEn:'Zirconium',   mass:91.224,  cat:'transition-metal',  period:5, group:4,  econfig:'[Kr] 4d² 5s²',   eneg:1.33, density:6.506,   mp:1855,    bp:4409,    discovered:1789, block:'d' },
+  { z:41, sym:'Nb', name:'나이오븀', nameEn:'Niobium',     mass:92.906,  cat:'transition-metal',  period:5, group:5,  econfig:'[Kr] 4d⁴ 5s¹',   eneg:1.60, density:8.57,    mp:2477,    bp:4744,    discovered:1801, block:'d' },
+  { z:42, sym:'Mo', name:'몰리브덴', nameEn:'Molybdenum',  mass:95.96,   cat:'transition-metal',  period:5, group:6,  econfig:'[Kr] 4d⁵ 5s¹',   eneg:2.16, density:10.22,   mp:2623,    bp:4639,    discovered:1781, block:'d' },
+  { z:43, sym:'Tc', name:'테크네튬', nameEn:'Technetium',  mass:98,      cat:'transition-metal',  period:5, group:7,  econfig:'[Kr] 4d⁵ 5s²',   eneg:1.90, density:11.5,    mp:2157,    bp:4265,    discovered:1937, block:'d' },
+  { z:44, sym:'Ru', name:'루테늄',   nameEn:'Ruthenium',   mass:101.07,  cat:'transition-metal',  period:5, group:8,  econfig:'[Kr] 4d⁷ 5s¹',   eneg:2.20, density:12.37,   mp:2334,    bp:4150,    discovered:1844, block:'d' },
+  { z:45, sym:'Rh', name:'로듐',     nameEn:'Rhodium',     mass:102.906, cat:'transition-metal',  period:5, group:9,  econfig:'[Kr] 4d⁸ 5s¹',   eneg:2.28, density:12.41,   mp:1964,    bp:3695,    discovered:1803, block:'d' },
+  { z:46, sym:'Pd', name:'팔라듐',   nameEn:'Palladium',   mass:106.42,  cat:'transition-metal',  period:5, group:10, econfig:'[Kr] 4d¹⁰',      eneg:2.20, density:12.02,   mp:1554.9,  bp:2963,    discovered:1803, block:'d' },
+  { z:47, sym:'Ag', name:'은',       nameEn:'Silver',      mass:107.868, cat:'transition-metal',  period:5, group:11, econfig:'[Kr] 4d¹⁰ 5s¹',  eneg:1.93, density:10.501,  mp:961.78,  bp:2162,    discovered:-5000,block:'d' },
+  { z:48, sym:'Cd', name:'카드뮴',   nameEn:'Cadmium',     mass:112.411, cat:'transition-metal',  period:5, group:12, econfig:'[Kr] 4d¹⁰ 5s²',  eneg:1.69, density:8.65,    mp:321.07,  bp:767,     discovered:1817, block:'d' },
+  { z:49, sym:'In', name:'인듐',     nameEn:'Indium',      mass:114.818, cat:'post-transition',   period:5, group:13, econfig:'[Kr] 4d¹⁰ 5s² 5p¹', eneg:1.78, density:7.31, mp:156.6,   bp:2072,    discovered:1863, block:'p' },
+  { z:50, sym:'Sn', name:'주석',     nameEn:'Tin',         mass:118.710, cat:'post-transition',   period:5, group:14, econfig:'[Kr] 4d¹⁰ 5s² 5p²', eneg:1.96, density:7.287, mp:231.93,  bp:2602,    discovered:-3000,block:'p' },
+  { z:51, sym:'Sb', name:'안티모니', nameEn:'Antimony',    mass:121.760, cat:'metalloid',         period:5, group:15, econfig:'[Kr] 4d¹⁰ 5s² 5p³', eneg:2.05, density:6.685, mp:630.63,  bp:1587,    discovered:-3000,block:'p' },
+  { z:52, sym:'Te', name:'텔루륨',   nameEn:'Tellurium',   mass:127.60,  cat:'metalloid',         period:5, group:16, econfig:'[Kr] 4d¹⁰ 5s² 5p⁴', eneg:2.10, density:6.232, mp:449.51,  bp:988,     discovered:1783, block:'p' },
+  { z:53, sym:'I',  name:'아이오딘', nameEn:'Iodine',      mass:126.904, cat:'halogen',           period:5, group:17, econfig:'[Kr] 4d¹⁰ 5s² 5p⁵', eneg:2.66, density:4.93,  mp:113.7,   bp:184.3,   discovered:1811, block:'p' },
+  { z:54, sym:'Xe', name:'제논',     nameEn:'Xenon',       mass:131.293, cat:'noble-gas',         period:5, group:18, econfig:'[Kr] 4d¹⁰ 5s² 5p⁶', eneg:2.60, density:0.00589,mp:-111.8,  bp:-108.1,  discovered:1898, block:'p' },
+
+  // Period 6
+  { z:55, sym:'Cs', name:'세슘',     nameEn:'Caesium',     mass:132.905, cat:'alkali-metal',      period:6, group:1,  econfig:'[Xe] 6s¹',       eneg:0.79, density:1.873,   mp:28.44,   bp:671,     discovered:1860, block:'s' },
+  { z:56, sym:'Ba', name:'바륨',     nameEn:'Barium',      mass:137.327, cat:'alkaline-earth',    period:6, group:2,  econfig:'[Xe] 6s²',       eneg:0.89, density:3.594,   mp:727,     bp:1897,    discovered:1808, block:'s' },
+
+  // Lanthanides
+  { z:57, sym:'La', name:'란타넘',   nameEn:'Lanthanum',   mass:138.905, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 5d¹ 6s²',   eneg:1.10, density:6.145,   mp:920,     bp:3464,    discovered:1839, block:'f' },
+  { z:58, sym:'Ce', name:'세륨',     nameEn:'Cerium',      mass:140.116, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f¹ 5d¹ 6s²',eneg:1.12, density:6.77,   mp:795,     bp:3443,    discovered:1803, block:'f' },
+  { z:59, sym:'Pr', name:'프라세오디뮴', nameEn:'Praseodymium', mass:140.908, cat:'lanthanide',   period:6, group:3,  econfig:'[Xe] 4f³ 6s²',   eneg:1.13, density:6.773,   mp:935,     bp:3520,    discovered:1885, block:'f' },
+  { z:60, sym:'Nd', name:'네오디뮴', nameEn:'Neodymium',   mass:144.242, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f⁴ 6s²',   eneg:1.14, density:7.007,   mp:1024,    bp:3074,    discovered:1885, block:'f' },
+  { z:61, sym:'Pm', name:'프로메튬', nameEn:'Promethium',  mass:145,     cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f⁵ 6s²',   eneg:1.13, density:7.26,    mp:1042,    bp:3000,    discovered:1945, block:'f' },
+  { z:62, sym:'Sm', name:'사마륨',   nameEn:'Samarium',    mass:150.36,  cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f⁶ 6s²',   eneg:1.17, density:7.52,    mp:1072,    bp:1794,    discovered:1879, block:'f' },
+  { z:63, sym:'Eu', name:'유로퓸',   nameEn:'Europium',    mass:151.964, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f⁷ 6s²',   eneg:1.20, density:5.243,   mp:826,     bp:1529,    discovered:1901, block:'f' },
+  { z:64, sym:'Gd', name:'가돌리늄', nameEn:'Gadolinium',  mass:157.25,  cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f⁷ 5d¹ 6s²',eneg:1.20, density:7.895,  mp:1312,    bp:3273,    discovered:1880, block:'f' },
+  { z:65, sym:'Tb', name:'터븀',     nameEn:'Terbium',     mass:158.925, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f⁹ 6s²',   eneg:1.10, density:8.229,   mp:1356,    bp:3230,    discovered:1843, block:'f' },
+  { z:66, sym:'Dy', name:'디스프로슘', nameEn:'Dysprosium', mass:162.500, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f¹⁰ 6s²',  eneg:1.22, density:8.55,    mp:1407,    bp:2567,    discovered:1886, block:'f' },
+  { z:67, sym:'Ho', name:'홀뮴',     nameEn:'Holmium',     mass:164.930, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f¹¹ 6s²',  eneg:1.23, density:8.795,   mp:1461,    bp:2720,    discovered:1878, block:'f' },
+  { z:68, sym:'Er', name:'어븀',     nameEn:'Erbium',      mass:167.259, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f¹² 6s²',  eneg:1.24, density:9.066,   mp:1529,    bp:2868,    discovered:1842, block:'f' },
+  { z:69, sym:'Tm', name:'툴륨',     nameEn:'Thulium',     mass:168.934, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f¹³ 6s²',  eneg:1.25, density:9.321,   mp:1545,    bp:1950,    discovered:1879, block:'f' },
+  { z:70, sym:'Yb', name:'이터븀',   nameEn:'Ytterbium',   mass:173.054, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f¹⁴ 6s²',  eneg:1.10, density:6.965,   mp:824,     bp:1196,    discovered:1878, block:'f' },
+  { z:71, sym:'Lu', name:'루테튬',   nameEn:'Lutetium',    mass:174.967, cat:'lanthanide',        period:6, group:3,  econfig:'[Xe] 4f¹⁴ 5d¹ 6s²',eneg:1.27, density:9.84,  mp:1652,    bp:3402,    discovered:1907, block:'d' },
+
+  // Period 6 continued
+  { z:72, sym:'Hf', name:'하프늄',   nameEn:'Hafnium',     mass:178.49,  cat:'transition-metal',  period:6, group:4,  econfig:'[Xe] 4f¹⁴ 5d² 6s²',eneg:1.30, density:13.31, mp:2233,    bp:4603,    discovered:1923, block:'d' },
+  { z:73, sym:'Ta', name:'탄탈럼',   nameEn:'Tantalum',    mass:180.948, cat:'transition-metal',  period:6, group:5,  econfig:'[Xe] 4f¹⁴ 5d³ 6s²',eneg:1.50, density:16.654,mp:3017,    bp:5458,    discovered:1802, block:'d' },
+  { z:74, sym:'W',  name:'텅스텐',   nameEn:'Tungsten',    mass:183.84,  cat:'transition-metal',  period:6, group:6,  econfig:'[Xe] 4f¹⁴ 5d⁴ 6s²',eneg:2.36, density:19.25, mp:3422,    bp:5555,    discovered:1783, block:'d' },
+  { z:75, sym:'Re', name:'레늄',     nameEn:'Rhenium',     mass:186.207, cat:'transition-metal',  period:6, group:7,  econfig:'[Xe] 4f¹⁴ 5d⁵ 6s²',eneg:1.90, density:21.02, mp:3186,    bp:5596,    discovered:1925, block:'d' },
+  { z:76, sym:'Os', name:'오스뮴',   nameEn:'Osmium',      mass:190.23,  cat:'transition-metal',  period:6, group:8,  econfig:'[Xe] 4f¹⁴ 5d⁶ 6s²',eneg:2.20, density:22.59, mp:3033,    bp:5012,    discovered:1803, block:'d' },
+  { z:77, sym:'Ir', name:'이리듐',   nameEn:'Iridium',     mass:192.217, cat:'transition-metal',  period:6, group:9,  econfig:'[Xe] 4f¹⁴ 5d⁷ 6s²',eneg:2.20, density:22.56, mp:2466,    bp:4428,    discovered:1803, block:'d' },
+  { z:78, sym:'Pt', name:'백금',     nameEn:'Platinum',    mass:195.084, cat:'transition-metal',  period:6, group:10, econfig:'[Xe] 4f¹⁴ 5d⁹ 6s¹',eneg:2.28, density:21.46, mp:1768.3,  bp:3825,    discovered:1735, block:'d' },
+  { z:79, sym:'Au', name:'금',       nameEn:'Gold',        mass:196.967, cat:'transition-metal',  period:6, group:11, econfig:'[Xe] 4f¹⁴ 5d¹⁰ 6s¹',eneg:2.54,density:19.282,mp:1064.18, bp:2856,    discovered:-6000,block:'d' },
+  { z:80, sym:'Hg', name:'수은',     nameEn:'Mercury',     mass:200.592, cat:'transition-metal',  period:6, group:12, econfig:'[Xe] 4f¹⁴ 5d¹⁰ 6s²',eneg:2.00,density:13.5336,mp:-38.83, bp:356.73,  discovered:-1500,block:'d' },
+  { z:81, sym:'Tl', name:'탈륨',     nameEn:'Thallium',    mass:204.383, cat:'post-transition',   period:6, group:13, econfig:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p¹',eneg:1.62,density:11.85,mp:304,   bp:1473,    discovered:1861, block:'p' },
+  { z:82, sym:'Pb', name:'납',       nameEn:'Lead',        mass:207.2,   cat:'post-transition',   period:6, group:14, econfig:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p²',eneg:1.87,density:11.342,mp:327.46,bp:1749,    discovered:-7000,block:'p' },
+  { z:83, sym:'Bi', name:'비스무트', nameEn:'Bismuth',     mass:208.980, cat:'post-transition',   period:6, group:15, econfig:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p³',eneg:2.02,density:9.807,mp:271.4, bp:1564,    discovered:1753, block:'p' },
+  { z:84, sym:'Po', name:'폴로늄',   nameEn:'Polonium',    mass:209,     cat:'post-transition',   period:6, group:16, econfig:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁴',eneg:2.00,density:9.32, mp:254,   bp:962,     discovered:1898, block:'p' },
+  { z:85, sym:'At', name:'아스타틴', nameEn:'Astatine',    mass:210,     cat:'halogen',           period:6, group:17, econfig:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁵',eneg:2.20,density:7,    mp:302,   bp:337,     discovered:1940, block:'p' },
+  { z:86, sym:'Rn', name:'라돈',     nameEn:'Radon',       mass:222,     cat:'noble-gas',         period:6, group:18, econfig:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁶',eneg:null,density:0.00973,mp:-71,  bp:-61.7,   discovered:1900, block:'p' },
+
+  // Period 7
+  { z:87, sym:'Fr', name:'프랑슘',   nameEn:'Francium',    mass:223,     cat:'alkali-metal',      period:7, group:1,  econfig:'[Rn] 7s¹',       eneg:0.70, density:1.87,    mp:27,      bp:677,     discovered:1939, block:'s' },
+  { z:88, sym:'Ra', name:'라듐',     nameEn:'Radium',      mass:226,     cat:'alkaline-earth',    period:7, group:2,  econfig:'[Rn] 7s²',       eneg:0.90, density:5.5,     mp:700,     bp:1737,    discovered:1898, block:'s' },
+
+  // Actinides
+  { z:89, sym:'Ac', name:'악티늄',   nameEn:'Actinium',    mass:227,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 6d¹ 7s²',   eneg:1.10, density:10.07,   mp:1050,    bp:3200,    discovered:1899, block:'f' },
+  { z:90, sym:'Th', name:'토륨',     nameEn:'Thorium',     mass:232.038, cat:'actinide',          period:7, group:3,  econfig:'[Rn] 6d² 7s²',   eneg:1.30, density:11.72,   mp:1750,    bp:4788,    discovered:1829, block:'f' },
+  { z:91, sym:'Pa', name:'프로탁티늄',nameEn:'Protactinium',mass:231.036, cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f² 6d¹ 7s²',eneg:1.50, density:15.37,  mp:1572,    bp:4000,    discovered:1913, block:'f' },
+  { z:92, sym:'U',  name:'우라늄',   nameEn:'Uranium',     mass:238.029, cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f³ 6d¹ 7s²',eneg:1.38, density:18.95,  mp:1135,    bp:4131,    discovered:1789, block:'f' },
+  { z:93, sym:'Np', name:'넵투늄',   nameEn:'Neptunium',   mass:237,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f⁴ 6d¹ 7s²',eneg:1.36, density:20.45,  mp:644,     bp:3902,    discovered:1940, block:'f' },
+  { z:94, sym:'Pu', name:'플루토늄', nameEn:'Plutonium',   mass:244,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f⁶ 7s²',   eneg:1.28, density:19.84,   mp:640,     bp:3228,    discovered:1940, block:'f' },
+  { z:95, sym:'Am', name:'아메리슘', nameEn:'Americium',   mass:243,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f⁷ 7s²',   eneg:1.13, density:13.69,   mp:1176,    bp:2011,    discovered:1944, block:'f' },
+  { z:96, sym:'Cm', name:'퀴륨',     nameEn:'Curium',      mass:247,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f⁷ 6d¹ 7s²',eneg:1.28, density:13.51,  mp:1340,    bp:3110,    discovered:1944, block:'f' },
+  { z:97, sym:'Bk', name:'버클륨',   nameEn:'Berkelium',   mass:247,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f⁹ 7s²',   eneg:1.30, density:14.79,   mp:986,     bp:2627,    discovered:1949, block:'f' },
+  { z:98, sym:'Cf', name:'캘리포늄', nameEn:'Californium', mass:251,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f¹⁰ 7s²',  eneg:1.30, density:15.1,    mp:900,     bp:1472,    discovered:1950, block:'f' },
+  { z:99, sym:'Es', name:'아인슈타이늄',nameEn:'Einsteinium',mass:252,   cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f¹¹ 7s²',  eneg:1.30, density:8.84,    mp:860,     bp:996,     discovered:1952, block:'f' },
+  { z:100,sym:'Fm', name:'페르뮴',   nameEn:'Fermium',     mass:257,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f¹² 7s²',  eneg:1.30, density:null,    mp:1527,    bp:null,    discovered:1952, block:'f' },
+  { z:101,sym:'Md', name:'멘델레븀', nameEn:'Mendelevium', mass:258,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f¹³ 7s²',  eneg:1.30, density:null,    mp:827,     bp:null,    discovered:1955, block:'f' },
+  { z:102,sym:'No', name:'노벨륨',   nameEn:'Nobelium',    mass:259,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f¹⁴ 7s²',  eneg:1.30, density:null,    mp:827,     bp:null,    discovered:1966, block:'f' },
+  { z:103,sym:'Lr', name:'로렌슘',   nameEn:'Lawrencium',  mass:262,     cat:'actinide',          period:7, group:3,  econfig:'[Rn] 5f¹⁴ 7s² 7p¹',eneg:1.30, density:null,  mp:1627,    bp:null,    discovered:1961, block:'d' },
+
+  // Period 7 continued
+  { z:104,sym:'Rf', name:'러더포듐', nameEn:'Rutherfordium',mass:267,    cat:'transition-metal',  period:7, group:4,  econfig:'[Rn] 5f¹⁴ 6d² 7s²',eneg:null,density:null,   mp:null,    bp:null,    discovered:1964, block:'d' },
+  { z:105,sym:'Db', name:'더브늄',   nameEn:'Dubnium',     mass:268,     cat:'transition-metal',  period:7, group:5,  econfig:'[Rn] 5f¹⁴ 6d³ 7s²',eneg:null,density:null,   mp:null,    bp:null,    discovered:1967, block:'d' },
+  { z:106,sym:'Sg', name:'시보귬',   nameEn:'Seaborgium',  mass:271,     cat:'transition-metal',  period:7, group:6,  econfig:'[Rn] 5f¹⁴ 6d⁴ 7s²',eneg:null,density:null,   mp:null,    bp:null,    discovered:1974, block:'d' },
+  { z:107,sym:'Bh', name:'보륨',     nameEn:'Bohrium',     mass:274,     cat:'transition-metal',  period:7, group:7,  econfig:'[Rn] 5f¹⁴ 6d⁵ 7s²',eneg:null,density:null,   mp:null,    bp:null,    discovered:1981, block:'d' },
+  { z:108,sym:'Hs', name:'하슘',     nameEn:'Hassium',     mass:277,     cat:'transition-metal',  period:7, group:8,  econfig:'[Rn] 5f¹⁴ 6d⁶ 7s²',eneg:null,density:null,   mp:null,    bp:null,    discovered:1984, block:'d' },
+  { z:109,sym:'Mt', name:'마이트너늄',nameEn:'Meitnerium',  mass:278,    cat:'transition-metal',  period:7, group:9,  econfig:'[Rn] 5f¹⁴ 6d⁷ 7s²',eneg:null,density:null,   mp:null,    bp:null,    discovered:1982, block:'d' },
+  { z:110,sym:'Ds', name:'다름슈타튬',nameEn:'Darmstadtium',mass:281,    cat:'transition-metal',  period:7, group:10, econfig:'[Rn] 5f¹⁴ 6d⁸ 7s²',eneg:null,density:null,   mp:null,    bp:null,    discovered:1994, block:'d' },
+  { z:111,sym:'Rg', name:'뢴트게늄', nameEn:'Roentgenium', mass:282,     cat:'transition-metal',  period:7, group:11, econfig:'[Rn] 5f¹⁴ 6d⁹ 7s²',eneg:null,density:null,   mp:null,    bp:null,    discovered:1994, block:'d' },
+  { z:112,sym:'Cn', name:'코페르니슘',nameEn:'Copernicium', mass:285,    cat:'transition-metal',  period:7, group:12, econfig:'[Rn] 5f¹⁴ 6d¹⁰ 7s²',eneg:null,density:null,  mp:null,    bp:null,    discovered:1996, block:'d' },
+  { z:113,sym:'Nh', name:'니호늄',   nameEn:'Nihonium',    mass:286,     cat:'post-transition',   period:7, group:13, econfig:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p¹',eneg:null,density:null,mp:null,  bp:null,    discovered:2003, block:'p' },
+  { z:114,sym:'Fl', name:'플레로븀', nameEn:'Flerovium',   mass:289,     cat:'post-transition',   period:7, group:14, econfig:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p²',eneg:null,density:null,mp:null,  bp:null,    discovered:1998, block:'p' },
+  { z:115,sym:'Mc', name:'모스코븀', nameEn:'Moscovium',   mass:290,     cat:'post-transition',   period:7, group:15, econfig:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p³',eneg:null,density:null,mp:null,  bp:null,    discovered:2003, block:'p' },
+  { z:116,sym:'Lv', name:'리버모륨', nameEn:'Livermorium', mass:293,     cat:'post-transition',   period:7, group:16, econfig:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁴',eneg:null,density:null,mp:null,  bp:null,    discovered:2000, block:'p' },
+  { z:117,sym:'Ts', name:'테네신',   nameEn:'Tennessine',  mass:294,     cat:'halogen',           period:7, group:17, econfig:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁵',eneg:null,density:null,mp:null,  bp:null,    discovered:2010, block:'p' },
+  { z:118,sym:'Og', name:'오가네손', nameEn:'Oganesson',   mass:294,     cat:'noble-gas',         period:7, group:18, econfig:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁶',eneg:null,density:null,mp:null,  bp:null,    discovered:2002, block:'p' },
+];
+
+// Category metadata
+const CAT_COLORS = {
+  'alkali-metal':     { bg:'rgba(255,107,107,0.15)', border:'rgba(255,107,107,0.4)', text:'#ff6b6b', solid:'#ff6b6b' },
+  'alkaline-earth':   { bg:'rgba(255,169,77,0.15)',  border:'rgba(255,169,77,0.4)',  text:'#ffa94d', solid:'#ffa94d' },
+  'transition-metal': { bg:'rgba(105,219,124,0.15)', border:'rgba(105,219,124,0.4)', text:'#69db7c', solid:'#69db7c' },
+  'post-transition':  { bg:'rgba(56,217,169,0.15)',  border:'rgba(56,217,169,0.4)',  text:'#38d9a9', solid:'#38d9a9' },
+  'metalloid':        { bg:'rgba(78,205,196,0.15)',  border:'rgba(78,205,196,0.4)',  text:'#4ecdc4', solid:'#4ecdc4' },
+  'nonmetal':         { bg:'rgba(116,192,252,0.15)', border:'rgba(116,192,252,0.4)', text:'#74c0fc', solid:'#74c0fc' },
+  'halogen':          { bg:'rgba(177,151,252,0.15)', border:'rgba(177,151,252,0.4)', text:'#b197fc', solid:'#b197fc' },
+  'noble-gas':        { bg:'rgba(229,153,247,0.15)', border:'rgba(229,153,247,0.4)', text:'#e599f7', solid:'#e599f7' },
+  'lanthanide':       { bg:'rgba(247,131,172,0.15)', border:'rgba(247,131,172,0.4)', text:'#f783ac', solid:'#f783ac' },
+  'actinide':         { bg:'rgba(194,37,92,0.15)',   border:'rgba(194,37,92,0.4)',   text:'#f06595', solid:'#c2255c' },
+};
+
+const CAT_LABELS_KR = {
+  'alkali-metal':     '알칼리 금속',
+  'alkaline-earth':   '알칼리토 금속',
+  'transition-metal': '전이 금속',
+  'post-transition':  '전이후 금속',
+  'metalloid':        '준금속',
+  'nonmetal':         '비금속',
+  'halogen':          '할로겐',
+  'noble-gas':        '비활성 기체',
+  'lanthanide':       '란타넘족',
+  'actinide':         '악티늄족',
+};
+
+</script>
+  <script>
+/* =====================================================
+   ChemLab - Chemistry Reaction App + Periodic Table
+   Full JavaScript Logic
+   ===================================================== */
+
+// ─── Particle Background ───────────────────────────────
+(function initParticles() {
+  const container = document.getElementById('bgParticles');
+  const colors = ['#00e5ff', '#7c3aed', '#10b981', '#3b82f6', '#ff6b6b', '#ffa94d'];
+  for (let i = 0; i < 35; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = Math.random() * 5 + 2;
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      background:${color};
+      left:${Math.random() * 100}%;
+      top:${110 + Math.random() * 20}%;
+      animation-duration:${12 + Math.random() * 22}s;
+      animation-delay:${Math.random() * 18}s;
+    `;
+    container.appendChild(p);
+  }
+})();
+
+// ─── Tab Navigation ───────────────────────────────────
+document.querySelectorAll('.nav-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.tab;
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('panel-' + target).classList.add('active');
+  });
+});
+
+// ═══════════════════════════════════════════════════════
+// PERIODIC TABLE
+// ═══════════════════════════════════════════════════════
+
+// ── Grid position calculator ──────────────────────────
+function getGridPos(el) {
+  // Lanthanides (57-71) and Actinides (89-103) get special rows
+  if (el.z >= 57 && el.z <= 71) {
+    return { row: 9, col: el.z - 57 + 3 };
+  }
+  if (el.z >= 89 && el.z <= 103) {
+    return { row: 10, col: el.z - 89 + 3 };
+  }
+  return { row: el.period, col: el.group };
+}
+
+function buildPeriodicTable() {
+  const table = document.getElementById('periodicTable');
+  table.innerHTML = '';
+
+  // Period labels
+  for (let p = 1; p <= 7; p++) {
+    const label = document.createElement('div');
+    label.className = 'pt-period-label';
+    label.textContent = p;
+    label.style.gridRow = p;
+    label.style.gridColumn = 1;
+    table.appendChild(label);
+  }
+  // Lanthanide/Actinide row labels
+  const lnLabel = document.createElement('div');
+  lnLabel.className = 'pt-period-label lantact-label';
+  lnLabel.innerHTML = 'Ln';
+  lnLabel.style.gridRow = 9; lnLabel.style.gridColumn = 1;
+  table.appendChild(lnLabel);
+  const acLabel = document.createElement('div');
+  acLabel.className = 'pt-period-label lantact-label';
+  acLabel.innerHTML = 'Ac';
+  acLabel.style.gridRow = 10; acLabel.style.gridColumn = 1;
+  table.appendChild(acLabel);
+
+  // Group labels
+  for (let g = 1; g <= 18; g++) {
+    const label = document.createElement('div');
+    label.className = 'pt-group-label';
+    label.textContent = g;
+    label.style.gridRow = 0;
+    label.style.gridColumn = g + 1;
+    table.appendChild(label);
+  }
+
+  // Placeholder indicators for lanthanide/actinide positions
+  const lnPlaceholder = document.createElement('div');
+  lnPlaceholder.className = 'pt-placeholder lanthanide-ph';
+  lnPlaceholder.innerHTML = '57-71';
+  lnPlaceholder.style.gridRow = 6; lnPlaceholder.style.gridColumn = 4;
+  table.appendChild(lnPlaceholder);
+
+  const acPlaceholder = document.createElement('div');
+  acPlaceholder.className = 'pt-placeholder actinide-ph';
+  acPlaceholder.innerHTML = '89-103';
+  acPlaceholder.style.gridRow = 7; acPlaceholder.style.gridColumn = 4;
+  table.appendChild(acPlaceholder);
+
+  // Element cells
+  ELEMENTS.forEach(el => {
+    const pos = getGridPos(el);
+    const cell = document.createElement('div');
+    cell.className = `pt-cell cat-${el.cat}`;
+    cell.dataset.z = el.z;
+    cell.dataset.sym = el.sym;
+    cell.dataset.cat = el.cat;
+    cell.style.gridRow = pos.row;
+    cell.style.gridColumn = pos.col + 1; // +1 for period label column
+
+    const catColor = CAT_COLORS[el.cat];
+    cell.style.setProperty('--cat-bg', catColor.bg);
+    cell.style.setProperty('--cat-border', catColor.border);
+    cell.style.setProperty('--cat-text', catColor.text);
+    cell.style.setProperty('--cat-solid', catColor.solid);
+
+    cell.innerHTML = `
+      <span class="pt-z">${el.z}</span>
+      <span class="pt-sym">${el.sym}</span>
+      <span class="pt-name">${el.name}</span>
+      <span class="pt-mass">${typeof el.mass === 'number' ? el.mass.toFixed(el.mass < 100 ? 3 : 2) : el.mass}</span>
+    `;
+
+    cell.addEventListener('click', () => showElementDetail(el));
+    table.appendChild(cell);
+  });
+}
+
+// ── Element Detail Modal ──────────────────────────────
+function showElementDetail(el) {
+  const overlay = document.getElementById('elementDetailOverlay');
+  overlay.classList.remove('hidden');
+
+  const catColor = CAT_COLORS[el.cat];
+  const box = document.getElementById('detailSymbolBox');
+  box.style.background = catColor.bg;
+  box.style.borderColor = catColor.border;
+
+  document.getElementById('detailNumber').textContent = el.z;
+  document.getElementById('detailSymbol').textContent = el.sym;
+  document.getElementById('detailSymbol').style.color = catColor.text;
+  document.getElementById('detailName').textContent = `${el.name} (${el.nameEn})`;
+  document.getElementById('detailMass').textContent = `${el.mass} u`;
+
+  const infoGrid = document.getElementById('detailInfoGrid');
+  const catLabel = CAT_LABELS_KR[el.cat] || el.cat;
+  const infos = [
+    { label: '분류', value: catLabel, color: catColor.text },
+    { label: '전자 배치', value: el.econfig },
+    { label: '전기음성도', value: el.eneg !== null ? el.eneg : '-' },
+    { label: '밀도 (g/cm³)', value: el.density !== null ? el.density : '-' },
+    { label: '녹는점 (°C)', value: el.mp !== null ? el.mp : '-' },
+    { label: '끓는점 (°C)', value: el.bp !== null ? el.bp : '-' },
+    { label: '주기', value: el.period },
+    { label: '족', value: el.group },
+    { label: '블록', value: el.block.toUpperCase() },
+    { label: '발견 년도', value: el.discovered < 0 ? `BC ${Math.abs(el.discovered)}` : el.discovered },
+  ];
+  infoGrid.innerHTML = infos.map(info => `
+    <div class="detail-info-item">
+      <span class="detail-info-label">${info.label}</span>
+      <span class="detail-info-value" ${info.color ? `style="color:${info.color}"` : ''}>${info.value}</span>
+    </div>
+  `).join('');
+
+  // Electron shell visualization
+  const electronDiv = document.getElementById('detailElectron');
+  electronDiv.innerHTML = renderElectronShells(el.z);
+
+  // Action button handlers
+  document.getElementById('useInBalancer').onclick = () => {
+    overlay.classList.add('hidden');
+    document.getElementById('tab-balancer').click();
+    const firstEmpty = document.querySelector('.reactant-input');
+    if (firstEmpty && !firstEmpty.value) {
+      firstEmpty.value = el.sym;
+      firstEmpty.focus();
+    }
+  };
+  document.getElementById('useInMolar').onclick = () => {
+    overlay.classList.add('hidden');
+    document.getElementById('tab-molar').click();
+    document.getElementById('molarFormula').value = el.sym;
+    document.getElementById('calcMWBtn').click();
+  };
+}
+
+function renderElectronShells(z) {
+  const shellConfig = getElectronShells(z);
+  const maxR = 68;
+  const minR = 16;
+  const n = shellConfig.length;
+
+  let svgContent = '';
+  shellConfig.forEach((electrons, i) => {
+    const r = n === 1 ? 30 : minR + (maxR - minR) * (i / (n - 1));
+    // Shell circle
+    svgContent += `<circle cx="80" cy="80" r="${r}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`;
+    // Electrons on shell
+    for (let e = 0; e < electrons; e++) {
+      const angle = (2 * Math.PI * e / electrons) - Math.PI / 2;
+      const ex = 80 + r * Math.cos(angle);
+      const ey = 80 + r * Math.sin(angle);
+      svgContent += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3" fill="#00e5ff" opacity="0.9">
+        <animate attributeName="opacity" values="0.5;1;0.5" dur="${1.5 + i*0.3}s" repeatCount="indefinite"/>
+      </circle>`;
+    }
+  });
+
+  const shellText = shellConfig.join(' - ');
+  return `
+    <div class="electron-shell-wrap">
+      <svg viewBox="0 0 160 160" class="electron-svg">
+        <circle cx="80" cy="80" r="10" fill="rgba(0,229,255,0.2)" stroke="rgba(0,229,255,0.4)" stroke-width="1"/>
+        <text x="80" y="84" text-anchor="middle" fill="#00e5ff" font-size="9" font-weight="700">${z <= 99 ? z : ''}</text>
+        ${svgContent}
+      </svg>
+      <div class="electron-shell-text">전자 껍질: ${shellText}</div>
+    </div>
+  `;
+}
+
+function getElectronShells(z) {
+  const maxPerShell = [2, 8, 18, 32, 32, 18, 8];
+  const shells = [];
+  let remaining = z;
+  for (let i = 0; i < maxPerShell.length && remaining > 0; i++) {
+    const inShell = Math.min(remaining, maxPerShell[i]);
+    shells.push(inShell);
+    remaining -= inShell;
+  }
+  return shells;
+}
+
+// Close detail
+document.getElementById('detailClose').addEventListener('click', () => {
+  document.getElementById('elementDetailOverlay').classList.add('hidden');
+});
+document.getElementById('elementDetailOverlay').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) {
+    e.currentTarget.classList.add('hidden');
+  }
+});
+
+// ── Filter by category ────────────────────────────────
+document.querySelectorAll('.legend-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.legend-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    const filter = chip.dataset.filter;
+    document.querySelectorAll('.pt-cell').forEach(cell => {
+      if (filter === 'all' || cell.dataset.cat === filter) {
+        cell.classList.remove('dimmed');
+      } else {
+        cell.classList.add('dimmed');
+      }
+    });
+  });
+});
+
+// ── Search ────────────────────────────────────────────
+document.getElementById('ptSearch').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  if (!q) {
+    document.querySelectorAll('.pt-cell').forEach(c => c.classList.remove('dimmed', 'highlighted'));
+    return;
+  }
+  document.querySelectorAll('.pt-cell').forEach(cell => {
+    const el = ELEMENTS.find(e => e.z === parseInt(cell.dataset.z));
+    if (!el) return;
+    const match = el.sym.toLowerCase().includes(q) ||
+                  el.name.includes(q) ||
+                  el.nameEn.toLowerCase().includes(q) ||
+                  String(el.z) === q;
+    cell.classList.toggle('dimmed', !match);
+    cell.classList.toggle('highlighted', match);
+  });
+});
+
+// Build table on load
+buildPeriodicTable();
+
+
+// ═══════════════════════════════════════════════════════
+// CHEMISTRY ENGINE
+// ═══════════════════════════════════════════════════════
+
+// Build ATOMIC_WEIGHTS from ELEMENTS data
+const ATOMIC_WEIGHTS = {};
+ELEMENTS.forEach(el => { ATOMIC_WEIGHTS[el.sym] = el.mass; });
+
+// ── Parse Formula ──────────────────────────────────────
+function parseFormula(formula) {
+  formula = formula.trim().replace(/\s/g, '');
+  function parse(str) {
+    let stack = [[{}]];
+    const top = () => stack[stack.length - 1];
+    let i = 0;
+    while (i < str.length) {
+      if (str[i] === '(') {
+        stack.push([{}]);
+        i++;
+      } else if (str[i] === ')') {
+        i++;
+        let numStr = '';
+        while (i < str.length && /\d/.test(str[i])) { numStr += str[i]; i++; }
+        const num = numStr ? parseInt(numStr) : 1;
+        const layer = stack.pop();
+        const merged = {};
+        for (const obj of layer) for (const [el, cnt] of Object.entries(obj)) merged[el] = (merged[el] || 0) + cnt;
+        const scaled = {};
+        for (const [el, cnt] of Object.entries(merged)) scaled[el] = cnt * num;
+        top().push(scaled);
+      } else if (/[A-Z]/.test(str[i])) {
+        let el = str[i]; i++;
+        if (i < str.length && /[a-z]/.test(str[i])) { el += str[i]; i++; }
+        let numStr = '';
+        while (i < str.length && /\d/.test(str[i])) { numStr += str[i]; i++; }
+        const num = numStr ? parseInt(numStr) : 1;
+        if (!ATOMIC_WEIGHTS[el]) throw new Error(`알 수 없는 원소: ${el}`);
+        top().push({ [el]: num });
+      } else {
+        throw new Error(`잘못된 문자: ${str[i]}`);
+      }
+    }
+    const result = {};
+    for (const layer of stack) for (const obj of layer) for (const [el, cnt] of Object.entries(obj)) result[el] = (result[el] || 0) + cnt;
+    return result;
+  }
+  return parse(formula);
+}
+
+function calcMW(formula) {
+  const elems = parseFormula(formula);
+  let mw = 0;
+  for (const [el, cnt] of Object.entries(elems)) mw += ATOMIC_WEIGHTS[el] * cnt;
+  return mw;
+}
+
+function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+function gcdArray(arr) { return arr.reduce((a, b) => gcd(Math.abs(a), Math.abs(b))); }
+
+// ── Balance Equation (Gaussian elimination) ────────────
+function balanceEquation(reactants, products) {
+  const allFormulas = [...reactants, ...products];
+  const allParsed = allFormulas.map(f => parseFormula(f));
+  const elementSet = new Set();
+  allParsed.forEach(p => Object.keys(p).forEach(e => elementSet.add(e)));
+  const elements = [...elementSet];
+
+  const n = allFormulas.length;
+  const m = elements.length;
+
+  const matrix = [];
+  for (let i = 0; i < m; i++) {
+    const row = [];
+    for (let j = 0; j < n; j++) {
+      const sign = j < reactants.length ? 1 : -1;
+      row.push(sign * (allParsed[j][elements[i]] || 0));
+    }
+    matrix.push(row);
+  }
+
+  const A = matrix.map(row => [...row.slice(0, n - 1), -row[n - 1]]);
+
+  let pivotRow = 0;
+  const pivotCols = [];
+  for (let col = 0; col < n - 1 && pivotRow < m; col++) {
+    let maxRow = pivotRow;
+    for (let r = pivotRow + 1; r < m; r++) if (Math.abs(A[r][col]) > Math.abs(A[maxRow][col])) maxRow = r;
+    if (Math.abs(A[maxRow][col]) < 1e-10) continue;
+    [A[pivotRow], A[maxRow]] = [A[maxRow], A[pivotRow]];
+    const piv = A[pivotRow][col];
+    for (let c = 0; c < n; c++) A[pivotRow][c] /= piv;
+    for (let r = 0; r < m; r++) {
+      if (r === pivotRow) continue;
+      const factor = A[r][col];
+      for (let c = 0; c < n; c++) A[r][c] -= factor * A[pivotRow][c];
+    }
+    pivotCols.push(col);
+    pivotRow++;
+  }
+
+  const x = new Array(n).fill(0);
+  x[n - 1] = 1;
+  for (let i = pivotCols.length - 1; i >= 0; i--) {
+    const col = pivotCols[i];
+    let val = A[i][n - 1];
+    for (let j = col + 1; j < n - 1; j++) val -= A[i][j] * x[j];
+    x[col] = val;
+  }
+
+  const scale = 10000;
+  let intX = x.map(v => Math.round(v * scale));
+  const g = gcdArray(intX.map(Math.abs));
+  intX = intX.map(v => v / g);
+
+  if (intX.some(v => v <= 0)) {
+    throw new Error('균형을 맞추기 어려운 반응식입니다. 반응물/생성물을 확인해주세요.');
+  }
+
+  for (let i = 0; i < m; i++) {
+    let sum = 0;
+    for (let j = 0; j < n; j++) {
+      const sign = j < reactants.length ? 1 : -1;
+      sum += sign * intX[j] * (allParsed[j][elements[i]] || 0);
+    }
+    if (Math.abs(sum) > 0.5) throw new Error('원소 보존 법칙을 만족할 수 없습니다. 반응식을 확인해주세요.');
+  }
+
+  return { coefficients: intX, elements, parsed: allParsed };
+}
+
+function renderEquation(reactants, products, coefficients) {
+  const rParts = reactants.map((f, i) => {
+    const c = coefficients[i];
+    return `${c > 1 ? `<span class="coeff">${c}</span>` : ''}${formatFormula(f)}`;
+  });
+  const pStart = reactants.length;
+  const pParts = products.map((f, i) => {
+    const c = coefficients[pStart + i];
+    return `${c > 1 ? `<span class="coeff">${c}</span>` : ''}${formatFormula(f)}`;
+  });
+  return rParts.join('<span class="plus"> + </span>') +
+    '<span class="arrow"> → </span>' +
+    pParts.join('<span class="plus"> + </span>');
+}
+
+function formatFormula(f) {
+  return f.replace(/(\d+)/g, '<sub>$1</sub>');
+}
+
+function detectReactionType(reactants, products) {
+  const tags = [];
+  const all = [...reactants, ...products];
+
+  if (products.some(p => /H2O/.test(p)) && reactants.some(r => /O2/.test(r))) tags.push({ label: '연소 반응', cls: 'blue' });
+  if (reactants.length === 1 && products.length >= 2) tags.push({ label: '분해 반응', cls: 'green' });
+  if (reactants.length >= 2 && products.length === 1) tags.push({ label: '합성 반응', cls: 'green' });
+  if (all.some(f => /HCl|H2SO4|HNO3|NaOH|KOH|Ca\(OH\)2/.test(f))) tags.push({ label: '산염기 반응', cls: '' });
+
+  const elements = all.flatMap(f => { try { return Object.keys(parseFormula(f)); } catch { return []; } });
+  if (new Set(elements.filter(e => ['Fe','Cu','Zn','Al','Na','K','Mg','Mn','Ag'].includes(e))).size > 0 && reactants.some(r => /O2/.test(r)))
+    tags.push({ label: '산화환원', cls: '' });
+
+  if (tags.length === 0) tags.push({ label: '일반 반응', cls: 'blue' });
+  return tags;
+}
+
+
+// ═══════════════════════════════════════════════════════
+// BALANCER TAB
+// ═══════════════════════════════════════════════════════
+
+let reactantCount = 1;
+let productCount  = 1;
+
+function createCompoundInput(groupId, cls, idPrefix, idx) {
+  const wrap = document.createElement('div');
+  wrap.className = 'compound-input-wrap';
+  wrap.innerHTML = `
+    <span class="separator-plus" ${idx === 0 ? 'style="display:none"' : ''}>+</span>
+    <input type="text" class="compound-input ${cls}" placeholder="화학식" id="${idPrefix}${idx}" />
+  `;
+  return wrap;
+}
+
+document.getElementById('addReactant').addEventListener('click', () => {
+  const group = document.getElementById('reactantsGroup');
+  const wrap = createCompoundInput('reactantsGroup', 'reactant-input', 'r', reactantCount);
+  group.appendChild(wrap);
+  reactantCount++;
+  wrap.querySelector('input').focus();
+});
+
+document.getElementById('addProduct').addEventListener('click', () => {
+  const group = document.getElementById('productsGroup');
+  const wrap = createCompoundInput('productsGroup', 'product-input', 'p', productCount);
+  group.appendChild(wrap);
+  productCount++;
+  wrap.querySelector('input').focus();
+});
+
+function getInputValues(selector) {
+  return [...document.querySelectorAll(selector)]
+    .map(el => el.value.trim())
+    .filter(v => v.length > 0);
+}
+
+function showResult(reactants, products, coefficients) {
+  const resultCard = document.getElementById('resultCard');
+  const errorCard  = document.getElementById('errorCard');
+  resultCard.classList.remove('hidden');
+  errorCard.classList.add('hidden');
+
+  document.getElementById('balancedEquation').innerHTML = renderEquation(reactants, products, coefficients);
+
+  const tags = detectReactionType(reactants, products);
+  document.getElementById('reactionMeta').innerHTML = tags.map(t =>
+    `<span class="meta-badge ${t.cls}">${t.label}</span>`).join('');
+
+  const tbody = document.getElementById('coeffTableBody');
+  tbody.innerHTML = '';
+  const all = [...reactants, ...products];
+  all.forEach((f, i) => {
+    const role = i < reactants.length ? '반응물' : '생성물';
+    const roleCls = i < reactants.length ? 'role-reactant' : 'role-product';
+    let mw = '-';
+    try { mw = calcMW(f).toFixed(2); } catch {}
+    tbody.innerHTML += `
+      <tr>
+        <td><span style="font-family:var(--mono)">${formatFormula(f)}</span></td>
+        <td><span class="${roleCls}">${role}</span></td>
+        <td><span class="coeff-num">${coefficients[i]}</span></td>
+        <td>${mw}</td>
+      </tr>`;
+  });
+
+  // Show elements used with links back to periodic table
+  const usedElements = new Set();
+  all.forEach(f => {
+    try {
+      Object.keys(parseFormula(f)).forEach(e => usedElements.add(e));
+    } catch {}
+  });
+  const elemBadges = [...usedElements].map(sym => {
+    const el = ELEMENTS.find(e => e.sym === sym);
+    if (!el) return '';
+    const catColor = CAT_COLORS[el.cat];
+    return `<span class="element-used-badge" style="background:${catColor.bg};border-color:${catColor.border};color:${catColor.text}" data-z="${el.z}" title="${el.name} (${el.nameEn}) - 클릭하면 상세정보">${el.sym} <small>${el.name}</small></span>`;
+  }).join('');
+  document.getElementById('resultElementsUsed').innerHTML = elemBadges
+    ? `<div class="used-elements-section"><span class="used-el-label">관련 원소:</span>${elemBadges}</div>`
+    : '';
+
+  // Add click handlers to element badges
+  document.querySelectorAll('.element-used-badge').forEach(badge => {
+    badge.addEventListener('click', () => {
+      const el = ELEMENTS.find(e => e.z === parseInt(badge.dataset.z));
+      if (el) showElementDetail(el);
+    });
+  });
+}
+
+function showError(msg) {
+  document.getElementById('resultCard').classList.add('hidden');
+  const errorCard = document.getElementById('errorCard');
+  errorCard.classList.remove('hidden');
+  document.getElementById('errorMsg').textContent = msg;
+}
+
+document.getElementById('balanceBtn').addEventListener('click', () => {
+  const reactants = getInputValues('.reactant-input');
+  const products  = getInputValues('.product-input');
+  if (reactants.length === 0 || products.length === 0) {
+    showError('반응물과 생성물을 모두 입력해주세요.');
+    return;
+  }
+  try {
+    const { coefficients } = balanceEquation(reactants, products);
+    showResult(reactants, products, coefficients);
+  } catch (e) {
+    showError(e.message);
+  }
+});
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  document.getElementById('reactantsGroup').innerHTML = '<div class="compound-input-wrap"><input type="text" class="compound-input reactant-input" placeholder="예: H2" id="r0" /></div>';
+  document.getElementById('productsGroup').innerHTML  = '<div class="compound-input-wrap"><input type="text" class="compound-input product-input"  placeholder="예: H2O" id="p0" /></div>';
+  reactantCount = 1; productCount = 1;
+  document.getElementById('resultCard').classList.add('hidden');
+  document.getElementById('errorCard').classList.add('hidden');
+});
+
+// Quick examples
+document.querySelectorAll('.quick-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const [rPart, pPart] = chip.dataset.eq.split('|');
+    const rs = rPart.split(',');
+    const ps = pPart.split(',');
+    document.getElementById('clearBtn').click();
+    rs.forEach((f, i) => {
+      if (i > 0) document.getElementById('addReactant').click();
+      document.querySelector(`#r${i}`) && (document.querySelector(`#r${i}`).value = f);
+    });
+    ps.forEach((f, i) => {
+      if (i > 0) document.getElementById('addProduct').click();
+      document.querySelector(`#p${i}`) && (document.querySelector(`#p${i}`).value = f);
+    });
+    document.getElementById('balanceBtn').click();
+  });
+});
+
+
+// ═══════════════════════════════════════════════════════
+// MOLAR TAB
+// ═══════════════════════════════════════════════════════
+
+let currentMW = null;
+
+document.getElementById('calcMWBtn').addEventListener('click', () => {
+  const formula = document.getElementById('molarFormula').value.trim();
+  if (!formula) return;
+  try {
+    const mw = calcMW(formula);
+    currentMW = mw;
+    document.getElementById('mwValue').textContent = mw.toFixed(3);
+
+    // Show composition breakdown
+    const parsed = parseFormula(formula);
+    const compDiv = document.getElementById('mwComposition');
+    compDiv.classList.remove('hidden');
+    let compHTML = '<div class="comp-title">원소 구성</div><div class="comp-bars">';
+    const entries = Object.entries(parsed);
+    entries.forEach(([sym, cnt]) => {
+      const w = ATOMIC_WEIGHTS[sym] * cnt;
+      const pct = (w / mw * 100).toFixed(1);
+      const el = ELEMENTS.find(e => e.sym === sym);
+      const catColor = el ? CAT_COLORS[el.cat] : { solid: '#00e5ff' };
+      compHTML += `
+        <div class="comp-bar-row" data-z="${el ? el.z : 0}">
+          <span class="comp-sym" style="color:${catColor.text || catColor.solid}">${sym}</span>
+          <div class="comp-bar-track">
+            <div class="comp-bar-fill" style="width:${pct}%;background:${catColor.solid}"></div>
+          </div>
+          <span class="comp-pct">${pct}%</span>
+        </div>`;
+    });
+    compHTML += '</div>';
+    compDiv.innerHTML = compHTML;
+
+    // Click on composition rows to see element detail
+    compDiv.querySelectorAll('.comp-bar-row').forEach(row => {
+      row.style.cursor = 'pointer';
+      row.addEventListener('click', () => {
+        const el = ELEMENTS.find(e => e.z === parseInt(row.dataset.z));
+        if (el) showElementDetail(el);
+      });
+    });
+  } catch (e) {
+    document.getElementById('mwValue').textContent = '오류';
+    currentMW = null;
+    document.getElementById('mwComposition').classList.add('hidden');
+  }
+});
+
+document.getElementById('massToMol').addEventListener('click', () => {
+  if (!currentMW) { alert('먼저 분자량을 계산해주세요!'); return; }
+  const mass = parseFloat(document.getElementById('massInput').value);
+  if (isNaN(mass)) { alert('질량을 입력해주세요!'); return; }
+  document.getElementById('molInput').value = (mass / currentMW).toFixed(4);
+});
+
+document.getElementById('molToMass').addEventListener('click', () => {
+  if (!currentMW) { alert('먼저 분자량을 계산해주세요!'); return; }
+  const mol = parseFloat(document.getElementById('molInput').value);
+  if (isNaN(mol)) { alert('몰수를 입력해주세요!'); return; }
+  document.getElementById('massInput').value = (mol * currentMW).toFixed(4);
+});
+
+document.getElementById('calcMolecules').addEventListener('click', () => {
+  const mol = parseFloat(document.getElementById('molForMolecule').value);
+  if (isNaN(mol)) { document.getElementById('avValue').textContent = '-'; return; }
+  const n = mol * 6.022e23;
+  document.getElementById('avValue').textContent = toSci(n);
+});
+
+document.getElementById('calcVolume').addEventListener('click', () => {
+  const mol = parseFloat(document.getElementById('molForVolume').value);
+  if (isNaN(mol)) { document.getElementById('volValue').textContent = '-'; return; }
+  document.getElementById('volValue').textContent = (mol * 22.4).toFixed(3);
+});
+
+function toSci(n) {
+  if (n === 0) return '0';
+  const exp = Math.floor(Math.log10(Math.abs(n)));
+  const mantissa = (n / Math.pow(10, exp)).toFixed(3);
+  return `${mantissa} × 10^${exp}`;
+}
+
+
+// ═══════════════════════════════════════════════════════
+// EXAMPLES TAB
+// ═══════════════════════════════════════════════════════
+
+const EXAMPLES = [
+  { cat:'combustion',    name:'수소 연소',           eq:'2H₂ + O₂ → 2H₂O',                raw:'H2,O2|H2O',             desc:'수소가 산소와 반응하여 물을 생성. 연료전지의 핵심 반응' },
+  { cat:'combustion',    name:'메테인 연소',         eq:'CH₄ + 2O₂ → CO₂ + 2H₂O',         raw:'CH4,O2|CO2,H2O',        desc:'천연가스의 주성분인 메테인의 완전 연소' },
+  { cat:'combustion',    name:'프로페인 연소',       eq:'C₃H₈ + 5O₂ → 3CO₂ + 4H₂O',       raw:'C3H8,O2|CO2,H2O',       desc:'LPG의 주성분 프로페인의 완전 연소' },
+  { cat:'combustion',    name:'탄소 연소',           eq:'C + O₂ → CO₂',                    raw:'C,O2|CO2',              desc:'탄소의 완전 연소. 불완전 연소 시 CO 생성' },
+  { cat:'synthesis',     name:'암모니아 합성 (하버법)', eq:'N₂ + 3H₂ → 2NH₃',              raw:'N2,H2|NH3',             desc:'질소와 수소로 암모니아를 합성. 비료 산업의 핵심' },
+  { cat:'synthesis',     name:'철 산화',             eq:'4Fe + 3O₂ → 2Fe₂O₃',              raw:'Fe,O2|Fe2O3',           desc:'철이 공기 중 산소와 반응하여 산화철(녹) 생성' },
+  { cat:'synthesis',     name:'알루미늄 산화',       eq:'4Al + 3O₂ → 2Al₂O₃',              raw:'Al,O2|Al2O3',           desc:'알루미늄이 산소와 반응. 알루마이트 표면처리에 응용' },
+  { cat:'synthesis',     name:'염화나트륨 생성',     eq:'2Na + Cl₂ → 2NaCl',               raw:'Na,Cl2|NaCl',           desc:'나트륨과 염소가 반응하여 소금(NaCl) 생성' },
+  { cat:'decomposition', name:'물 전기분해',         eq:'2H₂O → 2H₂ + O₂',                raw:'H2O|H2,O2',             desc:'전기에너지를 이용해 물을 수소와 산소로 분해' },
+  { cat:'decomposition', name:'탄산칼슘 분해',       eq:'CaCO₃ → CaO + CO₂',               raw:'CaCO3|CaO,CO2',         desc:'석회석 가열 시 분해. 시멘트 제조의 핵심 반응' },
+  { cat:'decomposition', name:'과산화수소 분해',     eq:'2H₂O₂ → 2H₂O + O₂',              raw:'H2O2|H2O,O2',           desc:'과산화수소가 물과 산소로 분해. 촉매로 MnO₂ 사용' },
+  { cat:'acidbase',      name:'염산 + 수산화나트륨', eq:'HCl + NaOH → NaCl + H₂O',         raw:'HCl,NaOH|NaCl,H2O',    desc:'강산 + 강염기 중화 반응. 이온 반응: H⁺ + OH⁻ → H₂O' },
+  { cat:'acidbase',      name:'황산 + 수산화나트륨', eq:'H₂SO₄ + 2NaOH → Na₂SO₄ + 2H₂O',  raw:'H2SO4,NaOH|Na2SO4,H2O',desc:'황산(이양성자산)과 수산화나트륨의 중화 반응' },
+  { cat:'acidbase',      name:'이산화탄소 + 물',     eq:'CO₂ + H₂O → H₂CO₃',               raw:'CO2,H2O|H2CO3',         desc:'탄산 생성 반응. 탄산음료, 빗물의 약산성 원인' },
+  { cat:'redox',         name:'아연 + 염산',         eq:'Zn + 2HCl → ZnCl₂ + H₂',          raw:'Zn,HCl|ZnCl2,H2',      desc:'아연이 산화되고 수소 이온이 환원되는 산화환원 반응' },
+  { cat:'redox',         name:'아이오딘화 칼륨 + 염소', eq:'2KI + Cl₂ → 2KCl + I₂',        raw:'KI,Cl2|KCl,I2',         desc:'염소가 아이오딘화 이온을 산화시켜 아이오딘 생성' },
+  { cat:'precipitation', name:'황산바륨 침전',       eq:'BaCl₂ + Na₂SO₄ → BaSO₄↓ + 2NaCl', raw:'BaCl2,Na2SO4|BaSO4,NaCl',desc:'바륨 이온과 황산 이온이 반응하여 흰색 침전 생성' },
+  { cat:'precipitation', name:'염화은 침전',         eq:'AgNO₃ + NaCl → AgCl↓ + NaNO₃',    raw:'AgNO3,NaCl|AgCl,NaNO3', desc:'은 이온과 염화 이온의 반응. 할로겐화은 생성 반응' },
+];
+
+const CAT_EX_LABELS = {
+  combustion:'연소', synthesis:'합성', decomposition:'분해',
+  acidbase:'산염기', redox:'산화환원', precipitation:'침전'
+};
+const CAT_EX_LINES = {
+  combustion:'#ef4444', synthesis:'#10b981', decomposition:'#f59e0b',
+  acidbase:'#00e5ff', redox:'#7c3aed', precipitation:'#3b82f6'
+};
+
+function renderExamples(cat) {
+  const grid = document.getElementById('examplesGrid');
+  const filtered = cat === 'all' ? EXAMPLES : EXAMPLES.filter(e => e.cat === cat);
+  grid.innerHTML = filtered.map(ex => `
+    <div class="example-card" style="--accent-line:${CAT_EX_LINES[ex.cat]}" data-raw="${ex.raw}">
+      <span class="ex-cat cat-ex-${ex.cat}">${CAT_EX_LABELS[ex.cat]}</span>
+      <div class="ex-name">${ex.name}</div>
+      <div class="ex-equation">${ex.eq}</div>
+      <div class="ex-desc">${ex.desc}</div>
+      <div class="ex-load-btn">⚖️ 균형맞추기 탭에서 열기 →</div>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('.example-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const raw = card.dataset.raw;
+      document.getElementById('tab-balancer').click();
+      const chip = document.querySelector(`.quick-chip[data-eq="${raw}"]`);
+      if (chip) {
+        chip.click();
+      } else {
+        const [rPart, pPart] = raw.split('|');
+        const rs = rPart.split(',');
+        const ps = pPart.split(',');
+        document.getElementById('clearBtn').click();
+        rs.forEach((f, i) => {
+          if (i > 0) document.getElementById('addReactant').click();
+          const inp = document.querySelector(`#r${i}`);
+          if (inp) inp.value = f;
+        });
+        ps.forEach((f, i) => {
+          if (i > 0) document.getElementById('addProduct').click();
+          const inp = document.querySelector(`#p${i}`);
+          if (inp) inp.value = f;
+        });
+        document.getElementById('balanceBtn').click();
+      }
+    });
+  });
+}
+
+document.querySelectorAll('.filter-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    renderExamples(chip.dataset.cat);
+  });
+});
+
+renderExamples('all');
+
+</script>
+</body>
+</html>
