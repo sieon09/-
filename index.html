@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChemLab - 화학 반응식 & 주기율표</title>
+  <meta name="description" content="인터랙티브 주기율표, 화학 반응식 자동 균형, 몰 계산, 반응 유형 분류를 한번에! 스마트 화학 공부 앱" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-particles" id="bgParticles"></div>
+
+  <!-- Header -->
+  <header class="header" id="appHeader">
+    <div class="header-inner">
+      <div class="logo" id="logo">
+        <span class="logo-icon">⚗️</span>
+        <span class="logo-text">Chem<span class="accent">Lab</span></span>
+      </div>
+      <nav class="nav-tabs" id="navTabs">
+        <button class="nav-tab active" data-tab="periodic" id="tab-periodic">
+          <span class="nav-icon">🧬</span> 주기율표
+        </button>
+        <button class="nav-tab" data-tab="balancer" id="tab-balancer">
+          <span class="nav-icon">⚖️</span> 반응식 균형
+        </button>
+        <button class="nav-tab" data-tab="molar" id="tab-molar">
+          <span class="nav-icon">🧮</span> 몰 계산기
+        </button>
+        <button class="nav-tab" data-tab="examples" id="tab-examples">
+          <span class="nav-icon">📚</span> 반응식 모음
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main" id="mainContent">
+
+    <!-- ═══════ TAB: Periodic Table ═══════ -->
+    <section class="tab-panel active" id="panel-periodic">
+      <div class="panel-header">
+        <h1>인터랙티브 주기율표</h1>
+        <p>원소를 클릭하면 상세 정보를 볼 수 있어요 · 카테고리별 필터링 가능</p>
+      </div>
+
+      <!-- Color legend & filter -->
+      <div class="pt-controls" id="ptControls">
+        <div class="pt-legend">
+          <button class="legend-chip active" data-filter="all">전체</button>
+          <button class="legend-chip" data-filter="alkali-metal" style="--lc:#ff6b6b">알칼리금속</button>
+          <button class="legend-chip" data-filter="alkaline-earth" style="--lc:#ffa94d">알칼리토금속</button>
+          <button class="legend-chip" data-filter="transition-metal" style="--lc:#69db7c">전이금속</button>
+          <button class="legend-chip" data-filter="post-transition" style="--lc:#38d9a9">전이후금속</button>
+          <button class="legend-chip" data-filter="metalloid" style="--lc:#4ecdc4">준금속</button>
+          <button class="legend-chip" data-filter="nonmetal" style="--lc:#74c0fc">비금속</button>
+          <button class="legend-chip" data-filter="halogen" style="--lc:#b197fc">할로겐</button>
+          <button class="legend-chip" data-filter="noble-gas" style="--lc:#e599f7">비활성기체</button>
+          <button class="legend-chip" data-filter="lanthanide" style="--lc:#f783ac">란타넘족</button>
+          <button class="legend-chip" data-filter="actinide" style="--lc:#c2255c">악티늄족</button>
+        </div>
+        <div class="pt-search-wrap">
+          <input type="text" class="pt-search" id="ptSearch" placeholder="원소 검색 (이름, 기호, 번호)" />
+        </div>
+      </div>
+
+      <!-- Periodic Table Grid -->
+      <div class="pt-scroll-wrap">
+        <div class="periodic-table" id="periodicTable"></div>
+      </div>
+
+      <!-- Element Detail Modal -->
+      <div class="element-detail-overlay hidden" id="elementDetailOverlay">
+        <div class="element-detail-card" id="elementDetailCard">
+          <button class="detail-close" id="detailClose">✕</button>
+          <div class="detail-top">
+            <div class="detail-symbol-box" id="detailSymbolBox">
+              <span class="detail-number" id="detailNumber"></span>
+              <span class="detail-symbol" id="detailSymbol"></span>
+              <span class="detail-name" id="detailName"></span>
+              <span class="detail-mass" id="detailMass"></span>
+            </div>
+            <div class="detail-info-grid" id="detailInfoGrid"></div>
+          </div>
+          <div class="detail-electron" id="detailElectron"></div>
+          <div class="detail-actions">
+            <button class="btn-primary detail-action-btn" id="useInBalancer">⚖️ 반응식에서 사용</button>
+            <button class="btn-secondary detail-action-btn" id="useInMolar">🧮 분자량 계산</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════ TAB: Balancer ═══════ -->
+    <section class="tab-panel" id="panel-balancer">
+      <div class="panel-header">
+        <h1>화학 반응식 균형 맞추기</h1>
+        <p>반응식을 입력하면 계수를 자동으로 계산해드려요</p>
+      </div>
+
+      <div class="input-card">
+        <div class="equation-input-row">
+          <div class="side-label reactants-label">반응물</div>
+          <div class="compounds-group" id="reactantsGroup">
+            <div class="compound-input-wrap">
+              <input type="text" class="compound-input reactant-input" placeholder="예: H2" id="r0" />
+            </div>
+          </div>
+          <button class="add-btn" id="addReactant" title="반응물 추가">+</button>
+          <div class="arrow-badge">→</div>
+          <div class="side-label products-label">생성물</div>
+          <div class="compounds-group" id="productsGroup">
+            <div class="compound-input-wrap">
+              <input type="text" class="compound-input product-input" placeholder="예: H2O" id="p0" />
+            </div>
+          </div>
+          <button class="add-btn" id="addProduct" title="생성물 추가">+</button>
+        </div>
+
+        <div class="input-actions">
+          <button class="btn-secondary" id="clearBtn">초기화</button>
+          <button class="btn-primary" id="balanceBtn">
+            <span>⚖️ 균형 맞추기</span>
+          </button>
+        </div>
+
+        <div class="quick-examples">
+          <span class="quick-label">빠른 예시:</span>
+          <button class="quick-chip" data-eq="H2,O2|H2O">H₂ + O₂</button>
+          <button class="quick-chip" data-eq="Fe,O2|Fe2O3">Fe + O₂</button>
+          <button class="quick-chip" data-eq="CH4,O2|CO2,H2O">CH₄ 연소</button>
+          <button class="quick-chip" data-eq="N2,H2|NH3">암모니아 합성</button>
+          <button class="quick-chip" data-eq="Al,O2|Al2O3">Al 산화</button>
+          <button class="quick-chip" data-eq="C3H8,O2|CO2,H2O">C₃H₈ 연소</button>
+        </div>
+      </div>
+
+      <div class="result-card hidden" id="resultCard">
+        <div class="result-header">
+          <span class="result-icon">✅</span>
+          <span>균형 맞춰진 반응식</span>
+        </div>
+        <div class="balanced-equation" id="balancedEquation"></div>
+        <div class="reaction-meta" id="reactionMeta"></div>
+        <div class="coeff-table-wrap">
+          <table class="coeff-table" id="coeffTable">
+            <thead><tr><th>화합물</th><th>역할</th><th>계수</th><th>분자량(g/mol)</th></tr></thead>
+            <tbody id="coeffTableBody"></tbody>
+          </table>
+        </div>
+        <div class="result-elements-used" id="resultElementsUsed"></div>
+      </div>
+
+      <div class="error-card hidden" id="errorCard">
+        <span class="error-icon">⚠️</span>
+        <span id="errorMsg">오류가 발생했어요.</span>
+      </div>
+    </section>
+
+    <!-- ═══════ TAB: Molar ═══════ -->
+    <section class="tab-panel" id="panel-molar">
+      <div class="panel-header">
+        <h1>몰(mol) 계산기</h1>
+        <p>질량, 몰수, 분자 수, 부피를 자유롭게 변환하세요</p>
+      </div>
+
+      <div class="molar-grid">
+        <div class="molar-card">
+          <div class="molar-card-title">🧪 화학식 입력</div>
+          <input type="text" class="molar-formula-input" id="molarFormula" placeholder="예: H2O, NaCl, Fe2O3" />
+          <div class="mw-display" id="mwDisplay">
+            <span class="mw-label">분자량</span>
+            <span class="mw-value" id="mwValue">-</span>
+            <span class="mw-unit">g/mol</span>
+          </div>
+          <div class="mw-composition hidden" id="mwComposition"></div>
+          <button class="btn-primary full-width" id="calcMWBtn">분자량 계산</button>
+        </div>
+
+        <div class="molar-card">
+          <div class="molar-card-title">⚖️ 질량 ↔ 몰 변환</div>
+          <div class="convert-row">
+            <div class="convert-field">
+              <label>질량 (g)</label>
+              <input type="number" id="massInput" placeholder="0.0" step="any" />
+            </div>
+            <div class="convert-arrow">⇄</div>
+            <div class="convert-field">
+              <label>몰수 (mol)</label>
+              <input type="number" id="molInput" placeholder="0.0" step="any" />
+            </div>
+          </div>
+          <button class="btn-secondary full-width" id="massToMol">질량 → 몰</button>
+          <button class="btn-secondary full-width" id="molToMass" style="margin-top:8px">몰 → 질량</button>
+        </div>
+
+        <div class="molar-card">
+          <div class="molar-card-title">🔢 분자 수 변환</div>
+          <div class="convert-field">
+            <label>몰수 (mol)</label>
+            <input type="number" id="molForMolecule" placeholder="0.0" step="any" />
+          </div>
+          <div class="avogadro-result" id="avogadroResult">
+            <span class="av-label">분자 수</span>
+            <span class="av-value" id="avValue">-</span>
+          </div>
+          <button class="btn-secondary full-width" id="calcMolecules">계산하기</button>
+          <div class="avogadro-note">아보가드로 수: 6.022 × 10²³</div>
+        </div>
+
+        <div class="molar-card">
+          <div class="molar-card-title">💨 기체 부피 계산 (STP)</div>
+          <div class="convert-field">
+            <label>몰수 (mol)</label>
+            <input type="number" id="molForVolume" placeholder="0.0" step="any" />
+          </div>
+          <div class="volume-result" id="volumeResult">
+            <span class="vol-label">부피</span>
+            <span class="vol-value" id="volValue">-</span>
+            <span class="vol-unit">L</span>
+          </div>
+          <button class="btn-secondary full-width" id="calcVolume">계산하기</button>
+          <div class="avogadro-note">STP 기준: 1 mol = 22.4 L</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════ TAB: Examples ═══════ -->
+    <section class="tab-panel" id="panel-examples">
+      <div class="panel-header">
+        <h1>자주 나오는 반응식 모음</h1>
+        <p>고등학교 & 수능 화학 핵심 반응식을 카테고리별로 정리했어요</p>
+      </div>
+
+      <div class="category-filter">
+        <button class="filter-chip active" data-cat="all">전체</button>
+        <button class="filter-chip" data-cat="combustion">연소 반응</button>
+        <button class="filter-chip" data-cat="synthesis">합성 반응</button>
+        <button class="filter-chip" data-cat="decomposition">분해 반응</button>
+        <button class="filter-chip" data-cat="acidbase">산염기 반응</button>
+        <button class="filter-chip" data-cat="redox">산화환원</button>
+        <button class="filter-chip" data-cat="precipitation">침전 반응</button>
+      </div>
+
+      <div class="examples-grid" id="examplesGrid"></div>
+    </section>
+
+  </main>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
